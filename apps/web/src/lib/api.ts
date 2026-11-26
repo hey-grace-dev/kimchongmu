@@ -84,6 +84,48 @@ export const fetchTrip = (id: string | number) => apiFetch<Trip>(`/api/trips/${i
 export const joinInvite = (code: string) =>
   apiFetch<{ tripId: number }>(`/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
 
+export type PlaceStatus = "candidate" | "confirmed" | "dropped";
+
+export type PlaceCategory = "food" | "cafe" | "sight" | "shopping" | "activity" | "etc";
+
+export type Voter = { id: number; nickname: string; avatarUrl: string | null };
+
+export type Place = {
+  id: number;
+  name: string;
+  address: string | null;
+  mapUrl: string | null;
+  category: PlaceCategory | null;
+  status: PlaceStatus;
+  addedBy: Voter;
+  addedByMe: boolean;
+  voteCount: number;
+  votedByMe: boolean;
+  voters: Voter[];
+  createdAt: string;
+};
+
+export type AddPlaceInput = { name: string; address?: string; mapUrl?: string; category?: PlaceCategory };
+
+export const fetchPlaces = (tripId: number) => apiFetch<Place[]>(`/api/trips/${tripId}/places`);
+
+export const addPlace = (tripId: number, input: AddPlaceInput) =>
+  apiFetch<Place>(`/api/trips/${tripId}/places`, { method: "POST", body: JSON.stringify(input) });
+
+/** 투표(on=true)·취소(on=false). 같은 요청을 여러 번 보내도 결과가 같다 */
+export const setVote = (placeId: number, on: boolean) =>
+  apiFetch<Place>(`/api/places/${placeId}/vote`, { method: on ? "PUT" : "DELETE" });
+
+/** 총무 전용: 확정·제외·후보로 되돌리기 */
+export const changePlaceStatus = (placeId: number, action: "confirm" | "drop" | "reopen") =>
+  apiFetch<Place>(`/api/places/${placeId}/${action}`, { method: "POST" });
+
+/** 지우기는 응답 본문이 없어서(204) apiFetch 대신 직접 부른다 */
+export async function deletePlace(placeId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/places/${placeId}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/places/${placeId} failed: ${res.status}`);
+}
+
 /** 초대 미리보기 (로그인 불필요). 서버 컴포넌트와 OG 이미지에서도 쓴다. 없는 코드면 null */
 export async function fetchInvitePreview(code: string): Promise<InvitePreview | null> {
   try {

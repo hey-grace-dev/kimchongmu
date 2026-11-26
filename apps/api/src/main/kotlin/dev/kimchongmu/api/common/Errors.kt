@@ -14,3 +14,11 @@ class NotFoundException(message: String = "찾을 수 없습니다") : RuntimeEx
 /** 요청 값이 규칙에 맞지 않음 (예: 끝나는 날이 시작일보다 앞) */
 @ResponseStatus(HttpStatus.BAD_REQUEST)
 class BadRequestException(message: String) : RuntimeException(message)
+
+/** 멤버이긴 하지만 이 일을 할 권한이 없음 (예: 총무만 확정할 수 있음) */
+@ResponseStatus(HttpStatus.FORBIDDEN)
+class ForbiddenException(message: String) : RuntimeException(message)
+
+/** 지금 상태에서는 할 수 없음 (예: 이미 확정된 후보에 투표) */
+@ResponseStatus(HttpStatus.CONFLICT)
+class ConflictException(message: String) : RuntimeException(message)
