@@ -1,0 +1,95 @@
+package dev.kimchongmu.api.trip
+
+import dev.kimchongmu.api.common.BadRequestException
+import dev.kimchongmu.api.common.NotFoundException
+import dev.kimchongmu.api.user.UserRepository
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.security.SecureRandom
+import java.time.LocalDate
+
+const val ROLE_ORGANIZER = "organizer"
+const val ROLE_MEMBER = "member"
+
+data class CreateTripCommand(
+    val title: String,
+    val city: String?,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val baseCurrency: String,
+)
+
+data class TripDetail(val trip: Trip, val myRole: String, val members: List<Member>)
+
+data class InvitePreview(val trip: Trip, val organizerNickname: String, val memberCount: Int)
+
+@Service
+class TripService(
+    private val trips: TripRepository,
+    private val users: UserRepository,
+) {
+    private val random = SecureRandom()
+
+    /**
+     * 여행을 만들고, 만든 사람을 총무(organizer)로 넣는다.
+     * @Transactional: 두 INSERT 중 하나라도 실패하면 둘 다 취소된다.
+     * (여행만 생기고 총무가 없는 반쪽짜리 데이터가 남지 않게)
+     */
+    @Transactional
+    fun create(userId: Long, cmd: CreateTripCommand): TripDetail {
+        if (cmd.startDate != null && cmd.endDate != null && cmd.endDate < cmd.startDate) {
+            throw BadRequestException("끝나는 날은 시작일과 같거나 뒤여야 해요")
+        }
+        val tripId = trips.insert(
+            title = cmd.title.trim(),
+            city = cmd.city?.trim()?.ifBlank { null },
+            startDate = cmd.startDate,
+            endDate = cmd.endDate,
+            baseCurrency = cmd.baseCurrency,
+            inviteCode = newInviteCode(),
+            createdBy = userId,
+        )
+        trips.addMember(tripId, userId, ROLE_ORGANIZER)
+        return detail(tripId, userId)
+    }
+
+    /** 여행 상세. 멤버가 아니면 404 */
+    fun detail(tripId: Long, userId: Long): TripDetail {
+        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        val trip = trips.findById(tripId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        return TripDetail(trip, role, trips.members(tripId))
+    }
+
+    fun myTrips(userId: Long): List<TripListRow> = trips.listForUser(userId)
+
+    /** 초대 링크 미리보기. 로그인 없이 볼 수 있으니 여행 이름·날짜·인원 정도만 보여준다. */
+    fun invitePreview(code: String): InvitePreview {
+        val trip = trips.findByInviteCode(code) ?: throw NotFoundException("초대 링크가 올바르지 않아요")
+        val organizer = users.findById(trip.createdBy)
+        return InvitePreview(trip, organizer?.nickname ?: "총무", trips.memberCount(trip.id))
+    }
+
+    /** 초대 링크로 참여. 이미 멤버여도 오류 없이 같은 여행 id를 돌려준다. */
+    fun join(code: String, userId: Long): Long {
+        val trip = trips.findByInviteCode(code) ?: throw NotFoundException("초대 링크가 올바르지 않아요")
+        trips.addMember(trip.id, userId, ROLE_MEMBER)
+        return trip.id
+    }
+
+    /**
+     * 초대 코드: 헷갈리는 글자(0/O, 1/I/L)를 뺀 31글자 중 8자리 → 약 8,500억 가지.
+     * 아주 드물게 겹치면 새로 뽑는다. (DB의 UNIQUE 제약이 마지막 안전장치)
+     */
+    private fun newInviteCode(): String {
+        repeat(5) {
+            val code = (1..INVITE_CODE_LENGTH).map { INVITE_ALPHABET[random.nextInt(INVITE_ALPHABET.length)] }.joinToString("")
+            if (!trips.inviteCodeExists(code)) return code
+        }
+        error("초대 코드를 만들지 못했습니다")
+    }
+
+    companion object {
+        const val INVITE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+        const val INVITE_CODE_LENGTH = 8
+    }
+}
