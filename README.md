@@ -25,8 +25,7 @@ docker compose up -d
 
 # 2. API (http://localhost:8080/api/health)
 cd apps/api
-gradle wrapper --gradle-version 8.14.3   # 처음 한 번, 이후로는 ./gradlew 사용
-./gradlew bootRun
+./gradlew bootRun        # Windows PowerShell: .\gradlew.bat bootRun
 
 # 3. Web (http://localhost:3000)
 cd apps/web
