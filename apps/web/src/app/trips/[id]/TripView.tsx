@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InviteShare } from "./InviteShare";
+import { PlacesSection } from "./PlacesSection";
 
 type State = { kind: "loading" } | { kind: "notFound" } | { kind: "error" } | { kind: "ok"; trip: Trip };
 
@@ -75,6 +76,8 @@ export function TripView({ params }: { params: Promise<{ id: string }> }) {
           </span>
         ) : null}
       </div>
+
+      <PlacesSection tripId={trip.id} isOrganizer={trip.myRole === "organizer"} />
 
       <section className="mt-8">
         <h2 className="text-sm font-semibold text-muted-foreground">멤버 {trip.members.length}명</h2>
