@@ -1,0 +1,21 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# env
+.env
+.env*.local
+
+# web
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# api
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar

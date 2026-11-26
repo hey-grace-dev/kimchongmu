@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: kimchongmu-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/kimchongmu}
+    username: ${DATABASE_USERNAME:kimchongmu}
+    password: ${DATABASE_PASSWORD:kimchongmu}
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8080}
+
+app:
+  version: 0.1.0
+  # 쉼표로 여러 개: WEB_ORIGINS=https://kimchongmu.vercel.app,http://localhost:3000
+  web-origins: ${WEB_ORIGINS:http://localhost:3000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

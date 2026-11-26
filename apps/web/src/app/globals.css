@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/*
+ * 김총무 디자인 토큰
+ * - 원시 값(palette)과 의미 토큰(semantic)을 나눈다.
+ * - 컴포넌트는 의미 토큰만 사용한다. 다크 모드는 의미 토큰만 바꾼다.
+ */
+:root {
+  /* palette */
+  --palette-mint-50: #ecfdf7;
+  --palette-mint-100: #d1faec;
+  --palette-mint-500: #10b981;
+  --palette-mint-600: #059669;
+  --palette-mint-700: #047857;
+  --palette-gray-0: #ffffff;
+  --palette-gray-50: #f8fafc;
+  --palette-gray-100: #f1f5f9;
+  --palette-gray-200: #e2e8f0;
+  --palette-gray-400: #94a3b8;
+  --palette-gray-600: #475569;
+  --palette-gray-800: #1e293b;
+  --palette-gray-900: #0f172a;
+  --palette-red-500: #ef4444;
+  --palette-amber-500: #f59e0b;
+
+  /* semantic */
+  --bg: var(--palette-gray-0);
+  --bg-subtle: var(--palette-gray-50);
+  --surface: var(--palette-gray-0);
+  --border: var(--palette-gray-200);
+  --text: var(--palette-gray-900);
+  --text-muted: var(--palette-gray-600);
+  --text-subtle: var(--palette-gray-400);
+  --primary: var(--palette-mint-600);
+  --primary-hover: var(--palette-mint-700);
+  --primary-soft: var(--palette-mint-50);
+  --on-primary: var(--palette-gray-0);
+  --danger: var(--palette-red-500);
+  --warning: var(--palette-amber-500);
+
+  /* shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--palette-gray-900);
+    --bg-subtle: var(--palette-gray-800);
+    --surface: var(--palette-gray-800);
+    --border: #334155;
+    --text: var(--palette-gray-50);
+    --text-muted: var(--palette-gray-400);
+    --text-subtle: var(--palette-gray-600);
+    --primary: var(--palette-mint-500);
+    --primary-hover: var(--palette-mint-600);
+    --primary-soft: #064e3b;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  /* 카카오톡 인앱 브라우저에서 글자 크기 자동 확대 방지 */
+  -webkit-text-size-adjust: 100%;
+}
