@@ -1,0 +1,92 @@
+package dev.kimchongmu.api.trip
+
+import dev.kimchongmu.api.auth.AuthUser
+import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Size
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
+
+/** 여행 만들기 요청. @Valid가 붙으면 규칙에 안 맞을 때 컨트롤러에 들어오기 전에 400을 돌려준다. */
+data class CreateTripRequest(
+    @field:NotBlank(message = "여행 이름을 입력해 주세요")
+    @field:Size(max = 100)
+    val title: String,
+    @field:Size(max = 100)
+    val city: String? = null,
+    val startDate: LocalDate? = null,
+    val endDate: LocalDate? = null,
+    @field:Pattern(regexp = "[A-Z]{3}", message = "통화는 KRW처럼 영문 대문자 3자리예요")
+    val baseCurrency: String = "KRW",
+)
+
+data class MemberResponse(val id: Long, val nickname: String, val avatarUrl: String?, val role: String)
+
+data class TripResponse(
+    val id: Long,
+    val title: String,
+    val city: String?,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val baseCurrency: String,
+    val inviteCode: String,
+    val myRole: String,
+    val members: List<MemberResponse>,
+)
+
+data class TripSummaryResponse(
+    val id: Long,
+    val title: String,
+    val city: String?,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
+    val myRole: String,
+    val memberCount: Int,
+)
+
+@RestController
+@RequestMapping("/api/trips")
+class TripController(private val service: TripService) {
+
+    /** 여행 만들기. 만든 사람이 총무가 된다. */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun create(user: AuthUser, @Valid @RequestBody req: CreateTripRequest): TripResponse =
+        service.create(
+            user.id,
+            CreateTripCommand(req.title, req.city, req.startDate, req.endDate, req.baseCurrency),
+        ).toResponse()
+
+    /** 내가 속한 여행 목록 */
+    @GetMapping
+    fun myTrips(user: AuthUser): List<TripSummaryResponse> =
+        service.myTrips(user.id).map {
+            TripSummaryResponse(
+                it.trip.id, it.trip.title, it.trip.city, it.trip.startDate, it.trip.endDate, it.myRole, it.memberCount,
+            )
+        }
+
+    /** 여행 상세 (멤버만) */
+    @GetMapping("/{id}")
+    fun detail(user: AuthUser, @PathVariable id: Long): TripResponse = service.detail(id, user.id).toResponse()
+}
+
+private fun TripDetail.toResponse() = TripResponse(
+    id = trip.id,
+    title = trip.title,
+    city = trip.city,
+    startDate = trip.startDate,
+    endDate = trip.endDate,
+    baseCurrency = trip.baseCurrency,
+    inviteCode = trip.inviteCode,
+    myRole = myRole,
+    members = members.map { MemberResponse(it.userId, it.nickname, it.avatarUrl, it.role) },
+)

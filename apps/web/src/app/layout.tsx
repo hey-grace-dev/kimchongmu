@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
+  // og:image 같은 주소를 "https://도메인/..." 전체 주소로 만들 때 쓰는 기준 주소.
+  // 카톡 미리보기 봇은 전체 주소만 읽을 수 있다. 배포하면 NEXT_PUBLIC_SITE_URL에 실제 도메인을 넣는다.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: {
     default: "김총무 — 단체 여행, 링크 하나로 정리",
     template: "%s · 김총무",
@@ -30,7 +34,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className="h-full antialiased">
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        {/* toast.success("...") 같은 알림이 뜨는 자리. 모바일에서 엄지가 닿는 아래쪽 가운데 */}
+        <Toaster position="bottom-center" />
+      </body>
     </html>
   );
 }

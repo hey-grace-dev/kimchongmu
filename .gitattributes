@@ -1,0 +1,5 @@
+# gradlew는 macOS/Linux 셸 스크립트라 LF, gradlew.bat은 Windows용이라 CRLF로 고정한다.
+# (Windows에서 체크아웃해도 gradlew가 CRLF로 바뀌어 CI에서 깨지는 일을 막는다)
+apps/api/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

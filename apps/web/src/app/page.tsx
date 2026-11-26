@@ -1,5 +1,9 @@
 import { ApiStatus } from "@/components/ApiStatus";
-import { Button } from "@/components/ui/Button";
+import Link from "next/link";
+import { PlusIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { MyTrips } from "@/components/MyTrips";
+import { UserBar } from "@/components/UserBar";
 
 const steps = [
   { title: "후보 모으기", body: "가고 싶은 곳을 다 같이 올리고 투표해요." },
@@ -10,8 +14,9 @@ const steps = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-14 pb-[calc(2rem+env(safe-area-inset-bottom))]">
-      <p className="text-sm font-semibold text-primary">김총무</p>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+      <UserBar />
+      <p className="mt-6 text-sm font-semibold text-primary">김총무</p>
       <h1 className="mt-2 text-3xl leading-tight font-bold">
         단체 여행,
         <br />
@@ -35,10 +40,12 @@ export default function Home() {
         ))}
       </ol>
 
+      <MyTrips />
+
       <div className="mt-auto flex flex-col items-center gap-3 pt-10">
-        <Button size="lg" fullWidth disabled>
-          새 여행 만들기 (준비 중)
-        </Button>
+        <Link href="/trips/new" className={buttonVariants({ size: "lg", className: "w-full" })}>
+          <PlusIcon /> 새 여행 만들기
+        </Link>
         <ApiStatus />
       </div>
     </main>
