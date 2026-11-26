@@ -1,0 +1,24 @@
+/**
+ * "2027-01-10", "2027-01-13" → "2027년 1월 10일 – 1월 13일"
+ * 날짜 문자열을 직접 나눠서 쓴다. new Date("2027-01-10")는 UTC 자정으로 해석돼
+ * 시간대에 따라 하루가 밀릴 수 있기 때문.
+ */
+export function formatDateRange(start: string | null, end: string | null): string | null {
+  if (!start) return null;
+  const s = parse(start);
+  const head = `${s.y}년 ${s.m}월 ${s.d}일`;
+  if (!end || end === start) return head;
+  const e = parse(end);
+  if (e.y !== s.y) return `${head} – ${e.y}년 ${e.m}월 ${e.d}일`;
+  return `${head} – ${e.m}월 ${e.d}일`;
+}
+
+function parse(date: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  return { y, m, d };
+}
+
+/** 여행 정보를 한 줄로: "홍콩 · 2027년 1월 10일 – 1월 13일" */
+export function tripSubtitle(trip: { city: string | null; startDate: string | null; endDate: string | null }) {
+  return [trip.city, formatDateRange(trip.startDate, trip.endDate)].filter(Boolean).join(" · ");
+}

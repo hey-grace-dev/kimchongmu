@@ -1,9 +1,14 @@
 @import "tailwindcss";
+@import "tw-animate-css"; /* shadcn 컴포넌트의 열림/닫힘 애니메이션 */
+@import "shadcn/tailwind.css"; /* shadcn 컴포넌트가 쓰는 data-open 같은 상태 변형 */
 
 /*
  * 김총무 디자인 토큰
  * - 원시 값(palette)과 의미 토큰(semantic)을 나눈다.
  * - 컴포넌트는 의미 토큰만 사용한다. 다크 모드는 의미 토큰만 바꾼다.
+ * - shadcn/ui 컴포넌트가 쓰는 이름(--background, --muted 등)도 아래에서 우리 토큰에 연결한다.
+ *   그래서 shadcn 컴포넌트를 추가해도 김총무의 민트 색과 모양으로 보인다.
+ * - 다크 모드는 휴대폰 설정(prefers-color-scheme)을 따른다. (Tailwind의 dark: 기본 동작과 같음)
  */
 :root {
   /* palette */
@@ -42,6 +47,25 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
+
+  /* shadcn/ui 이름 → 김총무 토큰 (값을 새로 정하지 않고 연결만 한다) */
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary-foreground: var(--on-primary);
+  --secondary: var(--bg-subtle);
+  --secondary-foreground: var(--text);
+  --muted: var(--bg-subtle);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--primary-soft);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --input: var(--border);
+  --ring: var(--primary);
+  --radius: var(--radius-md);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,6 +84,7 @@
 }
 
 @theme inline {
+  /* 김총무 토큰 */
   --color-bg: var(--bg);
   --color-bg-subtle: var(--bg-subtle);
   --color-surface: var(--surface);
@@ -76,14 +101,38 @@
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
+  --radius-xl: calc(var(--radius) * 1.4);
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+
+  /* shadcn/ui 컴포넌트용 */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 }
 
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  /* 카카오톡 인앱 브라우저에서 글자 크기 자동 확대 방지 */
-  -webkit-text-size-adjust: 100%;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    /* 카카오톡 인앱 브라우저에서 글자 크기 자동 확대 방지 */
+    -webkit-text-size-adjust: 100%;
+  }
 }
