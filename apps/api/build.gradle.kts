@@ -18,6 +18,10 @@ repositories {
     mavenCentral()
 }
 
+// Docker 29는 API 1.44 미만 클라이언트를 거부한다. Spring Boot 3.5.6이 관리하는
+// Testcontainers 1.21.3은 1.32로 접속해 CI에서 실패하므로 1.21.4로 올린다.
+extra["testcontainers.version"] = "1.21.4"
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-validation")
