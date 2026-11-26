@@ -1,6 +1,9 @@
 spring:
   application:
     name: kimchongmu-api
+  # 카카오 키 같은 비밀값은 git에 올라가지 않는 apps/api/.env.local에 둔다 (없어도 실행은 됨)
+  config:
+    import: optional:file:.env.local[.properties]
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/kimchongmu}
     username: ${DATABASE_USERNAME:kimchongmu}
@@ -15,6 +18,18 @@ app:
   version: 0.1.0
   # 쉼표로 여러 개: WEB_ORIGINS=https://kimchongmu.vercel.app,http://localhost:3000
   web-origins: ${WEB_ORIGINS:http://localhost:3000}
+  # 로그인이 끝나면 돌려보낼 웹 주소
+  web-base-url: ${WEB_BASE_URL:http://localhost:3000}
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+    redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:8080/api/auth/kakao/callback}
+  auth:
+    # 로컬 개발용 기본값. 운영에서는 반드시 JWT_SECRET 환경 변수로 32자 이상 임의 문자열을 넣는다.
+    jwt-secret: ${JWT_SECRET:local-dev-only-secret-change-me-0123456789}
+    session-days: 30
+    # https에서만 쿠키를 보내게 할지. 로컬(http)은 false, 운영은 true
+    secure-cookie: ${SECURE_COOKIE:false}
 
 management:
   endpoints:
