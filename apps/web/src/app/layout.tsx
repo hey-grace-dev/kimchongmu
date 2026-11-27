@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   // og:image 같은 주소를 "https://도메인/..." 전체 주소로 만들 때 쓰는 기준 주소.
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
-        {children}
+        <Providers>{children}</Providers>
         {/* toast.success("...") 같은 알림이 뜨는 자리. 모바일에서 엄지가 닿는 아래쪽 가운데 */}
         <Toaster position="bottom-center" />
       </body>
