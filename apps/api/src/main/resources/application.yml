@@ -30,6 +30,12 @@ app:
     session-days: 30
     # https에서만 쿠키를 보내게 할지. 로컬(http)은 false, 운영은 true
     secure-cookie: ${SECURE_COOKIE:false}
+  # 여행 화면 실시간 알림(SSE). realtime/TripSseHub
+  realtime:
+    # 프록시·로드밸런서의 유휴 연결 끊김(보통 30~60초)보다 짧게
+    heartbeat: 25s
+    # 이 시간이 지나면 서버가 연결을 닫고, 브라우저가 알아서 다시 연결한다
+    emitter-timeout: 30m
 
 management:
   endpoints:
