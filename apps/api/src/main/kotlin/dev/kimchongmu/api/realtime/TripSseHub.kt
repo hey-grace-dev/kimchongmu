@@ -1,8 +1,9 @@
 package dev.kimchongmu.api.realtime
 
-import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.context.event.ContextClosedEvent
+import org.springframework.context.event.EventListener
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import java.time.Duration
@@ -86,8 +87,14 @@ class TripSseHub(
         }
     }
 
-    /** 서버를 끌 때 열린 연결을 닫아 준다. 안 그러면 종료가 연결 시간 초과까지 기다릴 수 있다. */
-    @PreDestroy
+    /**
+     * 서버를 끌 때 열린 연결을 먼저 닫는다.
+     * Spring Boot는 종료할 때 진행 중인 요청이 끝나기를 최대 30초 기다리는데(graceful shutdown),
+     * SSE 연결은 스스로 끝나지 않아서 배포 때마다 30초를 꽉 채워 기다리게 된다.
+     * ContextClosedEvent는 그 기다림이 시작되기 전에 오므로(@PreDestroy는 기다림이 끝난 뒤라 늦다)
+     * 여기서 닫으면 바로 종료되고, 브라우저는 3초 뒤 새 서버로 다시 연결한다.
+     */
+    @EventListener(ContextClosedEvent::class)
     fun shutdown() {
         scheduler.shutdownNow()
         emitters.values.forEach { set -> set.forEach { runCatching { it.complete() } } }
