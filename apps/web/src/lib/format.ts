@@ -22,3 +22,27 @@ function parse(date: string) {
 export function tripSubtitle(trip: { city: string | null; startDate: string | null; endDate: string | null }) {
   return [trip.city, formatDateRange(trip.startDate, trip.endDate)].filter(Boolean).join(" · ");
 }
+
+/**
+ * 여행 기간의 날짜들: ("2027-01-10", "2027-01-12") → ["2027-01-10", "2027-01-11", "2027-01-12"]
+ * Date.UTC로 계산해 시간대·서머타임 때문에 하루가 밀리거나 겹치지 않게 한다.
+ */
+export function daysBetween(start: string, end: string): string[] {
+  const toUtc = (date: string) => {
+    const { y, m, d } = parse(date);
+    return Date.UTC(y, m - 1, d);
+  };
+  const days: string[] = [];
+  for (let t = toUtc(start); t <= toUtc(end); t += 86_400_000) {
+    days.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/** "2027-01-10" → "1월 10일 (일)" */
+export function formatDay(date: string): string {
+  const { y, m, d } = parse(date);
+  return `${m}월 ${d}일 (${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`;
+}

@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -27,6 +28,8 @@ data class CreateTripRequest(
     @field:Pattern(regexp = "[A-Z]{3}", message = "통화는 KRW처럼 영문 대문자 3자리예요")
     val baseCurrency: String = "KRW",
 )
+
+data class UpdateTripDatesRequest(val startDate: LocalDate, val endDate: LocalDate)
 
 data class MemberResponse(val id: Long, val nickname: String, val avatarUrl: String?, val role: String)
 
@@ -77,6 +80,11 @@ class TripController(private val service: TripService) {
     /** 여행 상세 (멤버만) */
     @GetMapping("/{id}")
     fun detail(user: AuthUser, @PathVariable id: Long): TripResponse = service.detail(id, user.id).toResponse()
+
+    /** 총무: 여행 날짜 정하기·바꾸기 */
+    @PutMapping("/{id}/dates")
+    fun updateDates(user: AuthUser, @PathVariable id: Long, @RequestBody req: UpdateTripDatesRequest): TripResponse =
+        service.updateDates(id, user.id, req.startDate, req.endDate).toResponse()
 }
 
 private fun TripDetail.toResponse() = TripResponse(

@@ -4,6 +4,7 @@ import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ConflictException
 import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
+import dev.kimchongmu.api.itinerary.ItineraryRepository
 import dev.kimchongmu.api.realtime.TripEvent
 import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
@@ -25,7 +26,7 @@ data class AddPlaceCommand(val name: String, val address: String?, val mapUrl: S
  * 후보·투표 규칙
  * - 여행 멤버만 보고, 올리고, 투표할 수 있다. (멤버가 아니면 여행이 없는 것처럼 404)
  * - 투표는 "후보" 상태일 때만. 확정·제외된 장소에는 투표할 수 없다(409).
- * - 확정·제외·되돌리기는 총무만(403).
+ * - 확정·제외·되돌리기는 총무만(403). 확정을 풀면 일정에서도 빠진다.
  * - 삭제는 올린 사람이나 총무만, 그리고 후보 상태일 때만.
  *
  * 바꾸는 함수는 모두 [TripEvent]를 낸다. 이벤트는 트랜잭션이 커밋된 뒤에만 구독자에게 나가므로
@@ -35,6 +36,7 @@ data class AddPlaceCommand(val name: String, val address: String?, val mapUrl: S
 class PlaceService(
     private val places: PlaceRepository,
     private val trips: TripRepository,
+    private val itinerary: ItineraryRepository,
     private val events: ApplicationEventPublisher,
 ) {
 
@@ -73,8 +75,16 @@ class PlaceService(
     fun changeStatus(placeId: Long, userId: Long, status: String): PlaceRow {
         val place = findForMember(placeId, userId)
         if (trips.roleOf(place.tripId, userId) != ROLE_ORGANIZER) throw ForbiddenException("총무만 할 수 있어요")
+        // 일정 추가와 같은 잠금: "확정 확인 → 일정에 넣기" 사이에 확정이 풀려 후보가 일정에 남는 일을 막는다
+        trips.lockForUpdate(place.tripId)
         places.updateStatus(placeId, status)
         events.publishEvent(TripEvent.place(TripEvent.PLACE_UPDATED, place.tripId, placeId))
+        // 확정을 풀면(제외·후보로) 일정에서도 뺀다. 일정에는 확정된 장소만 있다.
+        if (status != STATUS_CONFIRMED) {
+            itinerary.deleteByPlace(placeId)?.let {
+                events.publishEvent(TripEvent.itinerary(TripEvent.ITINERARY_DELETED, place.tripId, it))
+            }
+        }
         return row(place.tripId, placeId)
     }
 

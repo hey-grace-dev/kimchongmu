@@ -1,0 +1,113 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { ApiError, type Place } from "@/lib/api";
+import { formatDay } from "@/lib/format";
+import { useAddItinerary } from "@/lib/itineraryQueries";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
+
+/** 무엇을 넣을지: 확정된 장소(날짜를 고른다) 또는 직접 적는 일정(날짜는 정해져 있다) */
+export type AddTarget = { kind: "place"; place: Place } | { kind: "custom"; day: string };
+
+export function AddItemDrawer({
+  tripId,
+  days,
+  target,
+  onClose,
+}: {
+  tripId: number;
+  days: string[];
+  target: AddTarget | null;
+  onClose: () => void;
+}) {
+  const add = useAddItinerary(tripId);
+  const [title, setTitle] = useState("");
+
+  function done() {
+    setTitle("");
+    onClose();
+  }
+
+  function addPlace(place: Place, day: string) {
+    add.mutate(
+      { placeId: place.id, dayDate: day },
+      {
+        onSuccess: () => {
+          toast.success(`${place.name} · ${formatDay(day)}에 넣었어요`);
+          done();
+        },
+        onError: (e) =>
+          toast.error(e instanceof ApiError && e.status === 409 ? "이미 일정에 있거나 확정이 풀린 장소예요" : "일정에 넣지 못했어요"),
+      },
+    );
+  }
+
+  function addCustom(e: FormEvent<HTMLFormElement>, day: string) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    add.mutate(
+      { title: title.trim(), dayDate: day },
+      { onSuccess: done, onError: () => toast.error("일정에 넣지 못했어요") },
+    );
+  }
+
+  return (
+    <Drawer open={target !== null} onOpenChange={(open) => !open && done()}>
+      <DrawerContent>
+        <div className="mx-auto flex w-full max-w-md flex-col">
+          {target?.kind === "place" ? (
+            <>
+              <DrawerHeader>
+                <DrawerTitle>{target.place.name}</DrawerTitle>
+                <DrawerDescription>어느 날에 갈까요? 그날 일정의 맨 뒤에 들어가요.</DrawerDescription>
+              </DrawerHeader>
+              <ul className="flex flex-col gap-2 px-4 pb-6">
+                {days.map((day, index) => (
+                  <li key={day}>
+                    <Button
+                      variant="outline"
+                      className="h-12 w-full justify-start"
+                      disabled={add.isPending}
+                      onClick={() => addPlace(target.place, day)}
+                    >
+                      <span className="font-semibold">{index + 1}일차</span>
+                      <span className="text-muted-foreground">{formatDay(day)}</span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : target?.kind === "custom" ? (
+            <form onSubmit={(e) => addCustom(e, target.day)}>
+              <DrawerHeader>
+                <DrawerTitle>{formatDay(target.day)}에 직접 추가</DrawerTitle>
+                <DrawerDescription>공항 이동, 체크인처럼 장소 투표가 필요 없는 일정</DrawerDescription>
+              </DrawerHeader>
+              <div className="flex flex-col gap-2 px-4">
+                <Label htmlFor="custom-title">이름</Label>
+                <Input
+                  id="custom-title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                  maxLength={200}
+                  placeholder="예) 공항에서 호텔로 이동"
+                />
+              </div>
+              <DrawerFooter>
+                <Button type="submit" size="lg" className="w-full" disabled={add.isPending || !title.trim()}>
+                  {add.isPending ? <Spinner /> : null} 추가하기
+                </Button>
+              </DrawerFooter>
+            </form>
+          ) : null}
+        </div>
+      </DrawerContent>
+    </Drawer>
+  );
+}

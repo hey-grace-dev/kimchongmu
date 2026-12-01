@@ -13,7 +13,6 @@ import {
 import { toast } from "sonner";
 import { ApiError, type Place } from "@/lib/api";
 import { useChangePlaceStatus, useDeletePlace, usePlaces, useVote } from "@/lib/placeQueries";
-import { useTripEvents } from "@/lib/useTripEvents";
 import { categoryOf, sortCandidates } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -34,8 +33,6 @@ type Props = { tripId: number; isOrganizer: boolean };
 /** 여행 화면의 "가고 싶은 곳" 영역: 확정된 장소 / 후보(표 많은 순) / 제외된 장소 */
 export function PlacesSection({ tripId, isOrganizer }: Props) {
   const { data, isError } = usePlaces(tripId);
-  // 같은 여행을 보는 친구들의 후보 추가·투표·확정이 새로고침 없이 반영된다
-  useTripEvents(tripId);
   const vote = useVote(tripId);
   const status = useChangePlaceStatus(tripId);
   const del = useDeletePlace(tripId);
