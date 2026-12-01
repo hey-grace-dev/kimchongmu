@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   CheckCircle2Icon,
   ExternalLinkIcon,
@@ -11,14 +11,9 @@ import {
   XCircleIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  ApiError,
-  changePlaceStatus,
-  deletePlace,
-  fetchPlaces,
-  setVote,
-  type Place,
-} from "@/lib/api";
+import { ApiError, type Place } from "@/lib/api";
+import { useChangePlaceStatus, useDeletePlace, usePlaces, useVote } from "@/lib/placeQueries";
+import { useTripEvents } from "@/lib/useTripEvents";
 import { categoryOf, sortCandidates } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -38,58 +33,48 @@ type Props = { tripId: number; isOrganizer: boolean };
 
 /** 여행 화면의 "가고 싶은 곳" 영역: 확정된 장소 / 후보(표 많은 순) / 제외된 장소 */
 export function PlacesSection({ tripId, isOrganizer }: Props) {
-  const [places, setPlaces] = useState<Place[] | null>(null);
+  const { data, isError } = usePlaces(tripId);
+  // 같은 여행을 보는 친구들의 후보 추가·투표·확정이 새로고침 없이 반영된다
+  useTripEvents(tripId);
+  const vote = useVote(tripId);
+  const status = useChangePlaceStatus(tripId);
+  const del = useDeletePlace(tripId);
 
+  // 처음 불러오기에 실패하면 빈 목록 + 알림. (이미 보이는 목록이 있으면 다시 불러오기 실패는 조용히 넘긴다)
+  const loadFailed = isError && data === undefined;
   useEffect(() => {
-    let cancelled = false;
-    fetchPlaces(tripId)
-      .then((p) => !cancelled && setPlaces(p))
-      .catch(() => {
-        if (cancelled) return;
-        setPlaces([]);
-        toast.error("후보를 불러오지 못했어요");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tripId]);
+    if (loadFailed) toast.error("후보를 불러오지 못했어요");
+  }, [loadFailed]);
+  const places: Place[] | null = data ?? (loadFailed ? [] : null);
 
-  /** 서버가 돌려준 최신 장소 하나로 목록을 갱신 */
-  const replace = (updated: Place) => setPlaces((list) => list?.map((p) => (p.id === updated.id ? updated : p)) ?? null);
-
-  /**
-   * 낙관적 업데이트: 화면을 먼저 바꾸고 서버에 알린다.
-   * 실패하면 원래 값으로 되돌린다. 버튼 반응이 네트워크 속도와 상관없이 즉시 느껴진다.
-   */
-  async function toggleVote(place: Place) {
-    const on = !place.votedByMe;
-    replace({ ...place, votedByMe: on, voteCount: place.voteCount + (on ? 1 : -1) });
-    try {
-      replace(await setVote(place.id, on));
-    } catch (e) {
-      replace(place);
-      toast.error(e instanceof ApiError && e.status === 409 ? "투표가 끝난 장소예요" : "투표하지 못했어요");
-    }
+  function toggleVote(place: Place) {
+    vote.mutate(
+      { place, on: !place.votedByMe },
+      {
+        onError: (e) =>
+          toast.error(e instanceof ApiError && e.status === 409 ? "투표가 끝난 장소예요" : "투표하지 못했어요"),
+      },
+    );
   }
 
-  async function changeStatus(place: Place, action: "confirm" | "drop" | "reopen") {
-    try {
-      replace(await changePlaceStatus(place.id, action));
-      const message = { confirm: "확정했어요", drop: "후보에서 뺐어요", reopen: "다시 후보로 돌렸어요" }[action];
-      toast.success(`${place.name} · ${message}`);
-    } catch {
-      toast.error("바꾸지 못했어요");
-    }
+  function changeStatus(place: Place, action: "confirm" | "drop" | "reopen") {
+    status.mutate(
+      { place, action },
+      {
+        onSuccess: () => {
+          const message = { confirm: "확정했어요", drop: "후보에서 뺐어요", reopen: "다시 후보로 돌렸어요" }[action];
+          toast.success(`${place.name} · ${message}`);
+        },
+        onError: () => toast.error("바꾸지 못했어요"),
+      },
+    );
   }
 
-  async function remove(place: Place) {
-    try {
-      await deletePlace(place.id);
-      setPlaces((list) => list?.filter((p) => p.id !== place.id) ?? null);
-      toast(`"${place.name}"을(를) 지웠어요`);
-    } catch {
-      toast.error("지우지 못했어요");
-    }
+  function remove(place: Place) {
+    del.mutate(place, {
+      onSuccess: () => toast(`"${place.name}"을(를) 지웠어요`),
+      onError: () => toast.error("지우지 못했어요"),
+    });
   }
 
   const confirmed = places?.filter((p) => p.status === "confirmed") ?? [];
@@ -113,7 +98,7 @@ export function PlacesSection({ tripId, isOrganizer }: Props) {
     <section className="mt-8">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-muted-foreground">가고 싶은 곳</h2>
-        <AddPlaceDrawer tripId={tripId} onAdded={(p) => setPlaces((list) => [...(list ?? []), p])} />
+        <AddPlaceDrawer tripId={tripId} />
       </div>
 
       {places === null ? (

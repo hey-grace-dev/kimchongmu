@@ -4,8 +4,10 @@ import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ConflictException
 import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
+import dev.kimchongmu.api.realtime.TripEvent
 import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.net.URI
@@ -25,11 +27,15 @@ data class AddPlaceCommand(val name: String, val address: String?, val mapUrl: S
  * - 투표는 "후보" 상태일 때만. 확정·제외된 장소에는 투표할 수 없다(409).
  * - 확정·제외·되돌리기는 총무만(403).
  * - 삭제는 올린 사람이나 총무만, 그리고 후보 상태일 때만.
+ *
+ * 바꾸는 함수는 모두 [TripEvent]를 낸다. 이벤트는 트랜잭션이 커밋된 뒤에만 구독자에게 나가므로
+ * (realtime/TripEventRelay) 바꾸는 함수에는 @Transactional이 꼭 있어야 한다.
  */
 @Service
 class PlaceService(
     private val places: PlaceRepository,
     private val trips: TripRepository,
+    private val events: ApplicationEventPublisher,
 ) {
 
     fun list(tripId: Long, userId: Long): List<PlaceRow> {
@@ -37,6 +43,7 @@ class PlaceService(
         return places.listForTrip(tripId)
     }
 
+    @Transactional
     fun add(tripId: Long, userId: Long, cmd: AddPlaceCommand): PlaceRow {
         requireMember(tripId, userId)
         val category = cmd.category?.ifBlank { null }
@@ -49,6 +56,7 @@ class PlaceService(
             category = category,
             addedBy = userId,
         )
+        events.publishEvent(TripEvent.place(TripEvent.PLACE_CREATED, tripId, id))
         return row(tripId, id)
     }
 
@@ -57,6 +65,7 @@ class PlaceService(
         val place = findForMember(placeId, userId)
         if (place.status != STATUS_CANDIDATE) throw ConflictException("투표가 끝난 장소예요")
         if (on) places.addVote(placeId, userId) else places.removeVote(placeId, userId)
+        events.publishEvent(TripEvent.place(TripEvent.PLACE_UPDATED, place.tripId, placeId))
         return row(place.tripId, placeId)
     }
 
@@ -65,15 +74,18 @@ class PlaceService(
         val place = findForMember(placeId, userId)
         if (trips.roleOf(place.tripId, userId) != ROLE_ORGANIZER) throw ForbiddenException("총무만 할 수 있어요")
         places.updateStatus(placeId, status)
+        events.publishEvent(TripEvent.place(TripEvent.PLACE_UPDATED, place.tripId, placeId))
         return row(place.tripId, placeId)
     }
 
+    @Transactional
     fun delete(placeId: Long, userId: Long) {
         val place = findForMember(placeId, userId)
         val isOrganizer = trips.roleOf(place.tripId, userId) == ROLE_ORGANIZER
         if (place.addedBy != userId && !isOrganizer) throw ForbiddenException("올린 사람이나 총무만 지울 수 있어요")
         if (place.status != STATUS_CANDIDATE) throw ConflictException("확정·제외된 장소는 먼저 후보로 되돌려 주세요")
         places.delete(placeId)
+        events.publishEvent(TripEvent.place(TripEvent.PLACE_DELETED, place.tripId, placeId))
     }
 
     private fun requireMember(tripId: Long, userId: Long) {

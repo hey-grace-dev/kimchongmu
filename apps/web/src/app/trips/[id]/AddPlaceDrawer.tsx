@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
-import { addPlace, type Place, type PlaceCategory } from "@/lib/api";
+import type { PlaceCategory } from "@/lib/api";
+import { useAddPlace } from "@/lib/placeQueries";
 import { placeCategories } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,32 +25,30 @@ import { Spinner } from "@/components/ui/spinner";
  * 후보 올리기. 휴대폰에서 엄지로 쓰기 좋게 아래에서 올라오는 서랍(drawer)에 폼을 넣었다.
  * 장소 검색(지도 API)은 다음 단계라, 지금은 이름·주소·지도 링크를 직접 적는다.
  */
-export function AddPlaceDrawer({ tripId, onAdded }: { tripId: number; onAdded: (place: Place) => void }) {
+export function AddPlaceDrawer({ tripId }: { tripId: number }) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<PlaceCategory>("food");
-  const [submitting, setSubmitting] = useState(false);
+  const add = useAddPlace(tripId);
+  const submitting = add.isPending;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const value = (name: string) => (form.get(name) as string | null)?.trim() || undefined;
 
-    setSubmitting(true);
     try {
-      const place = await addPlace(tripId, {
+      // 성공하면 useAddPlace가 목록 캐시에 붙인다
+      const place = await add.mutateAsync({
         name: value("name") ?? "",
         address: value("address"),
         mapUrl: value("mapUrl"),
         category,
       });
-      onAdded(place);
       toast.success(`"${place.name}"을(를) 후보로 올렸어요`);
       setOpen(false);
       setCategory("food");
     } catch {
       toast.error("후보를 올리지 못했어요", { description: "지도 링크는 https:// 로 시작해야 해요." });
-    } finally {
-      setSubmitting(false);
     }
   }
 
