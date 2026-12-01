@@ -19,6 +19,11 @@ class SessionTokens(private val props: AuthProperties, private val clock: Clock 
     private val key = run {
         val bytes = props.jwtSecret.toByteArray()
         require(bytes.size >= 32) { "app.auth.jwt-secret(JWT_SECRET)은 32바이트 이상이어야 합니다" }
+        // 운영(https, secureCookie=true)에서 깃허브에 공개된 로컬용 기본값을 쓰면 누구나 로그인 토큰을 위조할 수 있다.
+        // 그런 설정으로는 아예 서버가 켜지지 않게 막는다.
+        require(!(props.secureCookie && props.jwtSecret == LOCAL_DEV_SECRET)) {
+            "운영 환경에서는 JWT_SECRET 환경 변수를 꼭 설정해야 합니다"
+        }
         Keys.hmacShaKeyFor(bytes)
     }
 
@@ -32,6 +37,11 @@ class SessionTokens(private val props: AuthProperties, private val clock: Clock 
             .expiration(Date.from(now.plus(maxAge)))
             .signWith(key)
             .compact()
+    }
+
+    companion object {
+        /** application.yml의 jwt-secret 기본값과 같아야 한다 */
+        const val LOCAL_DEV_SECRET = "local-dev-only-secret-change-me-0123456789"
     }
 
     /** 서명이 맞고 만료되지 않았으면 사용자 id, 아니면 null */

@@ -1,5 +1,10 @@
+/**
+ * API를 부를 때 앞에 붙일 주소
+ * - 브라우저: "" (같은 웹 주소의 /api/... 로 요청 → next.config.ts의 rewrites가 API 서버로 전달)
+ * - 서버(초대 페이지, 카톡 미리보기 이미지): 프록시를 거칠 필요 없이 API 서버로 바로 요청
+ */
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+  typeof window === "undefined" ? (process.env.API_ORIGIN ?? "http://localhost:8080") : "";
 
 export class ApiError extends Error {
   constructor(
@@ -181,5 +186,6 @@ export async function fetchInvitePreview(code: string): Promise<InvitePreview | 
  * next: 로그인 후 돌아올 경로 (예: 초대 링크 "/invite/ABC123")
  */
 export function kakaoLoginUrl(next = "/"): string {
-  return `${API_BASE_URL}/api/auth/kakao/login?next=${encodeURIComponent(next)}`;
+  // 서버에서 그려도 항상 웹 주소 기준 상대 경로. 로그인 쿠키가 웹 주소에 심어져야 하기 때문
+  return `/api/auth/kakao/login?next=${encodeURIComponent(next)}`;
 }

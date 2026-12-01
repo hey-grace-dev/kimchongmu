@@ -52,6 +52,11 @@ kotlin {
     }
 }
 
+// 실행용 jar(bootJar) 하나만 만든다. 기본으로 같이 생기는 "-plain.jar"는 Docker 이미지에 필요 없다
+tasks.named<Jar>("jar") {
+    enabled = false
+}
+
 tasks.withType<Test> {
     useJUnitPlatform()
 }

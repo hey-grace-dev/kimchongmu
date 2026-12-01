@@ -1,0 +1,37 @@
+# Render Blueprint: Render 대시보드 > New > Blueprint 에서 이 저장소를 고르면 아래대로 API 서버를 만든다.
+# 비밀값(sync: false)은 git에 넣지 않고, 만들 때 Render 화면에서 직접 입력한다.
+services:
+  - type: web
+    name: kimchongmu-api
+    runtime: docker
+    plan: free # 15분 동안 요청이 없으면 잠든다. 실제 여행 전에는 starter로 올릴 것
+    region: singapore # 한국과 가장 가까운 Render 지역
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true # main에 합쳐지면 자동으로 다시 배포
+    envVars:
+      # Neon 연결 정보. jdbc: 로 시작하는 주소와 사용자·비밀번호를 따로 넣는다
+      - key: DATABASE_URL
+        sync: false # 예) jdbc:postgresql://ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      # 로그인 토큰 서명 키. Render가 임의의 긴 문자열을 만들어 준다
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SECURE_COOKIE
+        value: "true"
+      # Vercel 주소가 정해지면 넣는다. 예) https://kimchongmu.vercel.app
+      - key: WEB_BASE_URL
+        sync: false
+      - key: WEB_ORIGINS
+        sync: false
+      # 카카오: Redirect URI는 웹 주소 기준 (예: https://kimchongmu.vercel.app/api/auth/kakao/callback)
+      - key: KAKAO_CLIENT_ID
+        sync: false
+      - key: KAKAO_CLIENT_SECRET
+        sync: false
+      - key: KAKAO_REDIRECT_URI
+        sync: false
