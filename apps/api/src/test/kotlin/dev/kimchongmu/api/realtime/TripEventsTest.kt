@@ -163,6 +163,39 @@ class TripEventsTest(
     }
 
     @Test
+    fun `일정 추가·옮기기·확정 해제가 itinerary 이벤트로 온다`() {
+        val organizer = loginAs("총무")
+        val trip = readMap(
+            mockMvc.post("/api/trips") {
+                cookie(organizer); contentType = MediaType.APPLICATION_JSON
+                content = """{"title":"홍콩","startDate":"2027-01-10","endDate":"2027-01-12"}"""
+            }.andReturn().response.contentAsString,
+        )
+        val tripId = (trip["id"] as Number).toLong()
+        val placeId = addPlace(tripId, organizer)
+        mockMvc.post("/api/places/$placeId/confirm") { cookie(organizer) }
+        val stream = subscribe(tripId, organizer)
+
+        val item = readMap(
+            mockMvc.post("/api/trips/$tripId/itinerary") {
+                cookie(organizer); contentType = MediaType.APPLICATION_JSON; content = """{"placeId":$placeId,"dayDate":"2027-01-10"}"""
+            }.andReturn().response.contentAsString,
+        )
+        val itemId = (item["id"] as Number).toLong()
+        mockMvc.put("/api/itinerary/$itemId/position") {
+            cookie(organizer); contentType = MediaType.APPLICATION_JSON; content = """{"version":0,"dayDate":"2027-01-11"}"""
+        }
+        mockMvc.post("/api/places/$placeId/reopen") { cookie(organizer) } // 확정 해제 → 일정에서도 빠짐
+
+        eventually { eventsOf(stream).size == 4 }
+        assertEquals(
+            listOf("itinerary.created", "itinerary.updated", "place.updated", "itinerary.deleted"),
+            eventsOf(stream).map { it.first },
+        )
+        assertEquals(itemId, (eventsOf(stream).last().second["itemId"] as Number).toLong())
+    }
+
+    @Test
     fun `실패한 요청이나 롤백된 트랜잭션은 이벤트를 보내지 않는다`() {
         val (tripId, organizer, friend) = tripWithFriend()
         val placeId = addPlace(tripId, organizer)
