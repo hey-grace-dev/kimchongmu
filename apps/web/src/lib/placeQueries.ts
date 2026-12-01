@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addPlace,
   changePlaceStatus,
@@ -10,6 +10,8 @@ import {
   type AddPlaceInput,
   type Place,
 } from "@/lib/api";
+import { itineraryKey } from "@/lib/itineraryQueries";
+import { settleAndRefresh } from "@/lib/queryUtils";
 
 /**
  * 후보 목록을 TanStack Query로 관리한다.
@@ -29,22 +31,6 @@ export function usePlaces(tripId: number) {
   });
 }
 
-/**
- * 이 여행의 후보를 바꾸는 요청이 아직 진행 중인지.
- * 진행 중에 목록을 다시 불러오면, 서버가 아직 내 변경을 반영하기 전의 목록이 와서
- * 낙관적으로 바꿔 둔 화면(예: 하트 켜짐)을 덮어쓴다 → 꺼졌다 켜지는 깜빡임.
- * 그래서 진행 중일 때는 다시 불러오기를 미루고, 마지막 요청이 끝날 때 한 번만 불러온다.
- */
-export function isMutatingPlaces(qc: QueryClient, tripId: number) {
-  return qc.isMutating({ mutationKey: placesKey(tripId) }) > 0;
-}
-
-/** 이벤트 등으로 목록을 다시 불러와야 할 때. 내 요청이 진행 중이면 그 요청이 끝날 때 불러온다. */
-export function refreshPlaces(qc: QueryClient, tripId: number) {
-  if (isMutatingPlaces(qc, tripId)) return;
-  void qc.invalidateQueries({ queryKey: placesKey(tripId) });
-}
-
 /** 모든 후보 변경 요청에 공통: 같은 mutationKey + 마지막 요청이 끝나면 한 번 다시 불러오기 */
 function usePlaceMutationBase(tripId: number) {
   const qc = useQueryClient();
@@ -56,10 +42,7 @@ function usePlaceMutationBase(tripId: number) {
     key,
     setPlaces,
     replace,
-    // onSettled 시점에는 지금 끝난 요청도 아직 "진행 중" 하나로 센다 → 1이면 마지막 요청
-    onSettled: () => {
-      if (qc.isMutating({ mutationKey: key }) === 1) void qc.invalidateQueries({ queryKey: key });
-    },
+    onSettled: () => settleAndRefresh(qc, key),
   };
 }
 
@@ -84,12 +67,16 @@ export function useVote(tripId: number) {
 }
 
 export function useChangePlaceStatus(tripId: number) {
-  const { key, replace, onSettled } = usePlaceMutationBase(tripId);
+  const { qc, key, replace, onSettled } = usePlaceMutationBase(tripId);
   return useMutation({
     mutationKey: key,
     mutationFn: ({ place, action }: { place: Place; action: "confirm" | "drop" | "reopen" }) =>
       changePlaceStatus(place.id, action),
-    onSuccess: (updated) => replace(updated),
+    onSuccess: (updated) => {
+      replace(updated);
+      // 확정을 풀면 서버가 일정에서도 뺀다. 실시간 이벤트가 끊겨 있어도 일정 탭이 맞게 보이도록
+      if (updated.status !== "confirmed") void qc.invalidateQueries({ queryKey: itineraryKey(tripId) });
+    },
     onSettled,
   });
 }

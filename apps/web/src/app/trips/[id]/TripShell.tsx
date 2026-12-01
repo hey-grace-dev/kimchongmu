@@ -1,0 +1,121 @@
+"use client";
+
+import { use, useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { CalendarDaysIcon, HeartIcon, SearchXIcon } from "lucide-react";
+import { ApiError } from "@/lib/api";
+import { useTrip } from "@/lib/tripQueries";
+import { useTripEvents } from "@/lib/useTripEvents";
+import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TripProvider } from "./TripContext";
+
+/**
+ * 여행 화면의 뼈대(모든 탭 공통).
+ * - 여행 정보를 한 번 불러와 탭들에 나눠 준다. 탭을 옮겨도 다시 불러오지 않는다.
+ * - 실시간 알림 구독도 여기서 한 번만 한다. 탭을 옮겨도 연결이 끊겼다 다시 붙지 않는다.
+ * - 로그인이 안 됐으면 로그인으로, 멤버가 아니거나 없는 여행이면 안내 화면.
+ */
+export function TripShell({ params, children }: { params: Promise<{ id: string }>; children: React.ReactNode }) {
+  const { id } = use(params);
+  const tripId = Number(id);
+  const validId = Number.isSafeInteger(tripId) && tripId > 0;
+  const router = useRouter();
+  const { data: trip, error } = useTrip(tripId, validId);
+  const status = error instanceof ApiError ? error.status : null;
+
+  useEffect(() => {
+    if (status === 401) router.replace(`/login?next=${encodeURIComponent(`/trips/${id}`)}`);
+  }, [status, id, router]);
+
+  if (!validId || status === 404) return <TripMessage title="여행을 찾을 수 없어요" body="초대받은 여행이라면 받은 초대 링크로 다시 들어와 주세요." />;
+  if (error && status !== 401) return <TripMessage title="여행을 불러오지 못했어요" body="잠시 후 다시 시도해 주세요." />;
+  if (!trip) return <TripSkeleton />;
+
+  return (
+    <TripProvider value={trip}>
+      <TripRealtime tripId={trip.id} />
+      {children}
+      <TripTabs tripId={trip.id} />
+    </TripProvider>
+  );
+}
+
+/** 멤버로 확인된 뒤에만 구독한다 (멤버가 아니면 서버가 404로 거절하고 재연결만 반복하게 된다) */
+function TripRealtime({ tripId }: { tripId: number }) {
+  useTripEvents(tripId);
+  return null;
+}
+
+/** 휴대폰에서 엄지가 닿는 아래쪽 탭. 예약·정산 탭은 해당 기능을 만들 때 붙인다. */
+function TripTabs({ tripId }: { tripId: number }) {
+  const pathname = usePathname();
+  const tabs = [
+    { href: `/trips/${tripId}`, label: "후보·투표", icon: HeartIcon },
+    { href: `/trips/${tripId}/itinerary`, label: "일정", icon: CalendarDaysIcon },
+  ];
+  return (
+    <nav
+      aria-label="여행 메뉴"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+    >
+      <ul className="mx-auto flex max-w-md">
+        {tabs.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href;
+          return (
+            <li key={href} className="flex-1">
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-14 flex-col items-center justify-center gap-0.5 text-xs",
+                  active ? "font-semibold text-primary" : "text-muted-foreground",
+                )}
+              >
+                <Icon className="size-5" aria-hidden />
+                {label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function TripMessage({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="mt-16 flex flex-col items-center text-center">
+      <SearchXIcon className="size-10 text-muted-foreground" />
+      <p className="mt-4 font-semibold">{title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+      <Link href="/" className="mt-6 text-sm font-semibold text-primary">
+        처음으로
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * 불러오는 동안 실제 화면과 같은 자리에 회색 막대를 보여준다(스켈레톤).
+ * "불러오는 중…" 글자보다 화면이 덜 흔들리고, 무엇이 나올지 미리 짐작할 수 있다.
+ */
+export function TripSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="여행 불러오는 중">
+      <Skeleton className="h-4 w-16" />
+      <Skeleton className="mt-5 h-8 w-3/4" />
+      <Skeleton className="mt-3 h-4 w-1/2" />
+      <Skeleton className="mt-10 h-4 w-20" />
+      <div className="mt-3 flex flex-col gap-2">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-3 rounded-lg border border-border px-4 py-3">
+            <Skeleton className="size-8 rounded-full" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -3,10 +3,21 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/api";
-import { refreshPlaces } from "@/lib/placeQueries";
+import { itineraryKey } from "@/lib/itineraryQueries";
+import { placesKey } from "@/lib/placeQueries";
+import { refreshUnlessMutating } from "@/lib/queryUtils";
+import { tripKey } from "@/lib/tripQueries";
 
-/** 서버 realtime/TripEvent 와 같은 이름 */
-const PLACE_EVENTS = ["place.created", "place.updated", "place.deleted"] as const;
+/** 서버 realtime/TripEvent 와 같은 이름 → 다시 불러올 목록 */
+const EVENTS = {
+  "place.created": placesKey,
+  "place.updated": placesKey,
+  "place.deleted": placesKey,
+  "itinerary.created": itineraryKey,
+  "itinerary.updated": itineraryKey,
+  "itinerary.deleted": itineraryKey,
+  "trip.updated": tripKey,
+} as const;
 
 // 배포·재시작은 보통 20~30초. 간격이 이보다 길면 서버가 살아난 뒤에도 한참 기다리게 된다
 const MAX_RETRY_MS = 10_000;
@@ -32,7 +43,10 @@ export function useTripEvents(tripId: number) {
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
 
-    const onChange = () => refreshPlaces(qc, tripId);
+    // 연결이 (다시) 열리면 놓친 것이 있을 수 있으니 이 여행의 목록을 모두 다시 불러온다
+    const refreshAll = () => {
+      for (const key of new Set(Object.values(EVENTS))) refreshUnlessMutating(qc, key(tripId));
+    };
 
     function connect() {
       disconnect();
@@ -41,9 +55,11 @@ export function useTripEvents(tripId: number) {
       source = es;
       es.onopen = () => {
         attempt = 0;
-        onChange();
+        refreshAll();
       };
-      for (const type of PLACE_EVENTS) es.addEventListener(type, onChange);
+      for (const [type, key] of Object.entries(EVENTS)) {
+        es.addEventListener(type, () => refreshUnlessMutating(qc, key(tripId)));
+      }
       es.onerror = () => {
         // CONNECTING이면 브라우저가 다시 연결하는 중이라 둔다. CLOSED면 브라우저가 포기한 것.
         if (es.readyState === EventSource.CLOSED) scheduleReconnect();

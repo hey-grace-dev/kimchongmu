@@ -126,6 +126,46 @@ export async function deletePlace(placeId: number): Promise<void> {
   if (!res.ok) throw new ApiError(res.status, `DELETE /api/places/${placeId} failed: ${res.status}`);
 }
 
+/** 총무 전용: 여행 날짜 정하기·바꾸기 */
+export const updateTripDates = (tripId: number, startDate: string, endDate: string) =>
+  apiFetch<Trip>(`/api/trips/${tripId}/dates`, { method: "PUT", body: JSON.stringify({ startDate, endDate }) });
+
+export type ItineraryPlace = Pick<Place, "id" | "name" | "address" | "mapUrl" | "category">;
+
+export type ItineraryItem = {
+  id: number;
+  dayDate: string; // "2027-01-10"
+  sortOrder: number;
+  startTime: string | null; // "09:30"
+  memo: string | null;
+  /** 직접 적은 일정의 이름. 장소 일정이면 null이고 place.name을 쓴다 */
+  title: string | null;
+  /** 낙관적 잠금용. 고칠 때 이 값을 같이 보내고, 그사이 누가 바꿨으면 409 */
+  version: number;
+  place: ItineraryPlace | null;
+};
+
+export const itemName = (item: ItineraryItem) => item.place?.name ?? item.title ?? "";
+
+export const fetchItinerary = (tripId: number) => apiFetch<ItineraryItem[]>(`/api/trips/${tripId}/itinerary`);
+
+export const addItineraryItem = (tripId: number, input: { placeId?: number; title?: string; dayDate: string }) =>
+  apiFetch<ItineraryItem>(`/api/trips/${tripId}/itinerary`, { method: "POST", body: JSON.stringify(input) });
+
+/** 옮기기: dayDate의 afterItemId 다음으로(null이면 맨 앞). 다른 항목 순서도 바뀌므로 일정 전체를 돌려받는다 */
+export const moveItineraryItem = (itemId: number, input: { version: number; dayDate: string; afterItemId: number | null }) =>
+  apiFetch<ItineraryItem[]>(`/api/itinerary/${itemId}/position`, { method: "PUT", body: JSON.stringify(input) });
+
+export const updateItineraryItem = (
+  itemId: number,
+  input: { version: number; startTime: string | null; memo: string | null; title: string | null },
+) => apiFetch<ItineraryItem>(`/api/itinerary/${itemId}`, { method: "PUT", body: JSON.stringify(input) });
+
+export async function deleteItineraryItem(itemId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/itinerary/${itemId}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/itinerary/${itemId} failed: ${res.status}`);
+}
+
 /** 초대 미리보기 (로그인 불필요). 서버 컴포넌트와 OG 이미지에서도 쓴다. 없는 코드면 null */
 export async function fetchInvitePreview(code: string): Promise<InvitePreview | null> {
   try {

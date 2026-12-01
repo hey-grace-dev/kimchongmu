@@ -1,0 +1,164 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Trash2Icon } from "lucide-react";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError, fetchItinerary, itemName, type ItineraryItem } from "@/lib/api";
+import { formatDay } from "@/lib/format";
+import { itineraryKey, useDeleteItinerary, useMoveItinerary, useUpdateItinerary } from "@/lib/itineraryQueries";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
+
+type Props = {
+  tripId: number;
+  days: string[];
+  /** 날짜별 일정 id. 다른 날로 옮길 때 그날 맨 뒤 항목을 찾는 데 쓴다 */
+  columns: Record<string, number[]>;
+  item: ItineraryItem | undefined;
+  onClose: () => void;
+};
+
+/** 일정 하나 고치기: 날짜(그날 맨 뒤로), 시간, 메모, (직접 적은 일정이면) 이름, 일정에서 빼기 */
+export function ItemDrawer({ item, onClose, ...rest }: Props) {
+  return (
+    <Drawer open={item !== undefined} onOpenChange={(open) => !open && onClose()}>
+      <DrawerContent>
+        {/* 다른 항목을 열면 폼을 새로 만든다(key) */}
+        {item ? <ItemForm key={item.id} item={item} onClose={onClose} {...rest} /> : null}
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
+function ItemForm({ tripId, days, columns, item, onClose }: Props & { item: ItineraryItem }) {
+  const qc = useQueryClient();
+  const move = useMoveItinerary(tripId);
+  const update = useUpdateItinerary(tripId);
+  const del = useDeleteItinerary(tripId);
+
+  /**
+   * 고치기 시작한 순간의 항목(특히 version). 그사이 실시간으로 목록이 바뀌어도 이 값으로 저장해야
+   * 다른 사람이 먼저 고친 것을 모르고 덮어쓰지 않는다(서버가 409로 알려 준다).
+   */
+  const [base, setBase] = useState(item);
+  const [day, setDay] = useState(item.dayDate);
+  const [time, setTime] = useState(item.startTime ?? "");
+  const [memo, setMemo] = useState(item.memo ?? "");
+  const [title, setTitle] = useState(item.title ?? "");
+  const saving = move.isPending || update.isPending;
+  const isCustom = item.place === null;
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    try {
+      let current = base;
+      if (day !== base.dayDate) {
+        const target = (columns[day] ?? []).filter((id) => id !== base.id);
+        const all = await move.moveAsync({ item: base, dayDate: day, afterItemId: target.at(-1) ?? null });
+        current = all.find((i) => i.id === base.id) ?? current;
+      }
+      const changed =
+        (time || null) !== base.startTime || (memo.trim() || null) !== base.memo || (isCustom && title.trim() !== base.title);
+      if (changed) {
+        await update.mutateAsync({
+          item: current,
+          startTime: time || null,
+          memo: memo.trim() || null,
+          title: isCustom ? title.trim() : null,
+        });
+      }
+      onClose();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // 입력한 내용은 그대로 두고, 기준을 서버의 최신 항목으로 바꾼다 → 확인 후 다시 저장하면 반영된다.
+        // (화면의 목록은 아직 다시 불러오기 전일 수 있어 서버에서 직접 받는다)
+        const latest = (
+          await qc.fetchQuery({ queryKey: itineraryKey(tripId), queryFn: () => fetchItinerary(tripId), staleTime: 0 })
+        ).find((i) => i.id === base.id);
+        if (!latest) {
+          toast.error("다른 사람이 이 일정을 뺐어요");
+          onClose();
+          return;
+        }
+        // 내가 고친 칸은 그대로 두고, 손대지 않은 칸은 최신 값으로 바꾼다.
+        // (안 그러면 열어 둘 때의 빈 메모로 다시 저장해, 다른 사람이 쓴 메모를 지워 버린다)
+        if (time === (base.startTime ?? "")) setTime(latest.startTime ?? "");
+        if (memo === (base.memo ?? "")) setMemo(latest.memo ?? "");
+        if (title === (base.title ?? "")) setTitle(latest.title ?? "");
+        if (day === base.dayDate) setDay(latest.dayDate);
+        setBase(latest);
+        toast.error("다른 사람이 먼저 고쳤어요. 바뀐 내용을 확인하고 다시 저장해 주세요");
+      } else {
+        toast.error("저장하지 못했어요");
+      }
+    }
+  }
+
+  function remove() {
+    del.mutate(item, {
+      onSuccess: () => {
+        toast(`"${itemName(item)}"을(를) 일정에서 뺐어요`);
+        onClose();
+      },
+      onError: () => toast.error("빼지 못했어요"),
+    });
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md flex-col">
+      <DrawerHeader>
+        <DrawerTitle>{itemName(item)}</DrawerTitle>
+      </DrawerHeader>
+      <div className="flex flex-col gap-4 px-4">
+        {isCustom ? (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="item-title">이름</Label>
+            <Input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
+          </div>
+        ) : null}
+        <div className="flex gap-3">
+          <div className="flex flex-1 flex-col gap-2">
+            <Label htmlFor="item-day">날짜</Label>
+            <NativeSelect id="item-day" value={day} onChange={(e) => setDay(e.target.value)} className="w-full">
+              {days.map((d, i) => (
+                <NativeSelectOption key={d} value={d}>
+                  {i + 1}일차 · {formatDay(d)}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="flex w-32 flex-col gap-2">
+            <Label htmlFor="item-time">시간 (선택)</Label>
+            <Input id="item-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="item-memo">메모 (선택)</Label>
+          <textarea
+            id="item-memo"
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            maxLength={500}
+            rows={3}
+            placeholder="예) 오픈 30분 전 도착, 현금만 받음"
+            className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+        </div>
+        {day !== base.dayDate ? <p className="text-xs text-muted-foreground">그날 일정의 맨 뒤로 옮겨요.</p> : null}
+      </div>
+      <DrawerFooter>
+        <Button type="submit" size="lg" className="w-full" disabled={saving || (isCustom && !title.trim())}>
+          {saving ? <Spinner /> : null} 저장
+        </Button>
+        <Button type="button" variant="ghost" className="w-full text-destructive" onClick={remove} disabled={del.isPending}>
+          <Trash2Icon /> 일정에서 빼기
+        </Button>
+      </DrawerFooter>
+    </form>
+  );
+}
