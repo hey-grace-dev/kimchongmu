@@ -8,6 +8,9 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/kimchongmu}
     username: ${DATABASE_USERNAME:kimchongmu}
     password: ${DATABASE_PASSWORD:kimchongmu}
+    hikari:
+      # 무료 DB(Neon)는 동시 연결 수가 적다. 사용자가 적은 지금은 5개면 충분하다
+      maximum-pool-size: ${DB_POOL_SIZE:5}
   flyway:
     enabled: true
 
@@ -23,7 +26,8 @@ app:
   kakao:
     client-id: ${KAKAO_CLIENT_ID:}
     client-secret: ${KAKAO_CLIENT_SECRET:}
-    redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:8080/api/auth/kakao/callback}
+    # 웹(Next.js)이 /api/* 를 API로 프록시하므로, 카카오가 돌아올 주소도 웹 주소다
+    redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:3000/api/auth/kakao/callback}
   auth:
     # 로컬 개발용 기본값. 운영에서는 반드시 JWT_SECRET 환경 변수로 32자 이상 임의 문자열을 넣는다.
     jwt-secret: ${JWT_SECRET:local-dev-only-secret-change-me-0123456789}
