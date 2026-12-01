@@ -1,8 +1,13 @@
 package dev.kimchongmu.api.trip
 
 import dev.kimchongmu.api.common.BadRequestException
+import dev.kimchongmu.api.common.ConflictException
+import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
+import dev.kimchongmu.api.itinerary.ItineraryRepository
+import dev.kimchongmu.api.realtime.TripEvent
 import dev.kimchongmu.api.user.UserRepository
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.security.SecureRandom
@@ -27,6 +32,8 @@ data class InvitePreview(val trip: Trip, val organizerNickname: String, val memb
 class TripService(
     private val trips: TripRepository,
     private val users: UserRepository,
+    private val itinerary: ItineraryRepository,
+    private val events: ApplicationEventPublisher,
 ) {
     private val random = SecureRandom()
 
@@ -58,6 +65,23 @@ class TripService(
         val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
         val trip = trips.findById(tripId) ?: throw NotFoundException("여행을 찾을 수 없어요")
         return TripDetail(trip, role, trips.members(tripId))
+    }
+
+    /**
+     * 여행 날짜 정하기·바꾸기 (총무만). 날짜 없이 만든 여행도 나중에 일정을 짤 수 있게.
+     * 줄인 기간 밖에 일정이 남아 있으면 409: 일정을 말없이 지우지 않고 먼저 옮기게 한다.
+     */
+    @Transactional
+    fun updateDates(tripId: Long, userId: Long, startDate: LocalDate, endDate: LocalDate): TripDetail {
+        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        if (role != ROLE_ORGANIZER) throw ForbiddenException("총무만 바꿀 수 있어요")
+        if (endDate < startDate) throw BadRequestException("끝나는 날은 시작일과 같거나 뒤여야 해요")
+        trips.lockForUpdate(tripId) // 일정 추가·이동과 엇갈리지 않게
+        val outside = itinerary.countOutside(tripId, startDate, endDate)
+        if (outside > 0) throw ConflictException("그 기간 밖에 일정이 ${outside}개 있어요. 먼저 옮기거나 빼 주세요")
+        trips.updateDates(tripId, startDate, endDate)
+        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+        return detail(tripId, userId)
     }
 
     fun myTrips(userId: Long): List<TripListRow> = trips.listForUser(userId)

@@ -72,6 +72,17 @@ class TripRepository(private val jdbc: JdbcTemplate) {
     fun findById(id: Long): Trip? =
         jdbc.query("SELECT * FROM trips WHERE id = ?", tripMapper, id).firstOrNull()
 
+    /**
+     * 여행 행을 잠그고 읽는다(트랜잭션이 끝날 때까지 같은 여행의 다른 잠금 요청은 기다린다).
+     * 일정 순서처럼 여러 행을 한꺼번에 다시 매기는 작업을 여행마다 하나씩 실행하려고 쓴다.
+     */
+    fun lockForUpdate(id: Long): Trip =
+        jdbc.query("SELECT * FROM trips WHERE id = ? FOR UPDATE", tripMapper, id).first()
+
+    fun updateDates(id: Long, startDate: LocalDate, endDate: LocalDate) {
+        jdbc.update("UPDATE trips SET start_date = ?, end_date = ? WHERE id = ?", startDate, endDate, id)
+    }
+
     fun findByInviteCode(code: String): Trip? =
         jdbc.query("SELECT * FROM trips WHERE invite_code = ?", tripMapper, code).firstOrNull()
 

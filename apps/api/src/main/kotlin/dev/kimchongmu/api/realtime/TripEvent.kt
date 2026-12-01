@@ -1,0 +1,22 @@
+package dev.kimchongmu.api.realtime
+
+/**
+ * 여행 화면을 보고 있는 멤버들에게 알릴 "무엇이 바뀌었는지".
+ * 바뀐 내용 전체를 보내지 않고 종류와 id만 보낸다. 받은 쪽은 목록을 다시 불러온다.
+ * - 데이터를 REST 한 곳에서만 읽으므로 권한 검사·응답 모양(votedByMe 등 사람마다 다른 값)을 두 번 만들지 않는다.
+ * - 이벤트가 작아서 나중에 Redis로 서버 여러 대에 나눠 보내기도 쉽다.
+ */
+data class TripEvent(val tripId: Long, val type: String, val data: Map<String, Any>) {
+    companion object {
+        const val PLACE_CREATED = "place.created"
+        const val PLACE_UPDATED = "place.updated" // 투표·취소, 확정·제외·되돌리기
+        const val PLACE_DELETED = "place.deleted"
+        const val ITINERARY_CREATED = "itinerary.created"
+        const val ITINERARY_UPDATED = "itinerary.updated" // 시간·메모, 옮기기(다른 항목 순서도 바뀜)
+        const val ITINERARY_DELETED = "itinerary.deleted"
+        const val TRIP_UPDATED = "trip.updated" // 여행 날짜
+
+        fun place(type: String, tripId: Long, placeId: Long) = TripEvent(tripId, type, mapOf("placeId" to placeId))
+        fun itinerary(type: String, tripId: Long, itemId: Long) = TripEvent(tripId, type, mapOf("itemId" to itemId))
+    }
+}
