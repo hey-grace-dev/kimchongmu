@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CalendarPlusIcon, PlusIcon } from "lucide-react";
+import dynamic from "next/dynamic";
+import { CalendarPlusIcon, ListIcon, MapIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, type Place } from "@/lib/api";
 import { daysBetween, formatDateRange } from "@/lib/format";
 import { useItinerary } from "@/lib/itineraryQueries";
 import { categoryOf } from "@/lib/places";
+import { cn } from "@/lib/utils";
 import { usePlaces } from "@/lib/placeQueries";
 import { useUpdateTripDates } from "@/lib/tripQueries";
 import { DateRangePicker } from "@/components/DateRangePicker";
@@ -16,6 +18,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { useCurrentTrip } from "../TripContext";
 import { AddItemDrawer, type AddTarget } from "./AddItemDrawer";
 import { ItineraryBoard } from "./ItineraryBoard";
+
+/** 동선 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
+const RouteView = dynamic(() => import("./RouteView").then((m) => m.RouteView), {
+  ssr: false,
+  loading: () => <Skeleton className="mt-4 h-80 w-full rounded-lg" />,
+});
 
 /**
  * 일정 탭
@@ -30,6 +38,9 @@ export function ItineraryView() {
   const { data: places } = usePlaces(trip.id);
   const [editingDates, setEditingDates] = useState(false);
   const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
+  // 목록(끌어서 순서 바꾸기) / 동선 지도. routeDay: 날짜 칸의 "동선"을 눌러 들어오면 그날부터
+  const [view, setView] = useState<"list" | "map">("list");
+  const [routeDay, setRouteDay] = useState<string | undefined>();
 
   const hasDates = Boolean(trip.startDate && trip.endDate);
   const days = hasDates ? daysBetween(trip.startDate!, trip.endDate!) : [];
@@ -79,7 +90,33 @@ export function ItineraryView() {
             </section>
           ) : null}
 
-          {items === undefined ? (
+          {items !== undefined && items.length > 0 ? (
+            <div className="mt-6 grid grid-cols-2 rounded-lg bg-muted p-1" role="tablist" aria-label="일정 보기 방식">
+              {(["list", "map"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => {
+                    setRouteDay(undefined);
+                    setView(v);
+                  }}
+                  className={cn(
+                    "flex h-9 items-center justify-center gap-1.5 rounded-md text-sm",
+                    view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground",
+                  )}
+                >
+                  {v === "list" ? <ListIcon className="size-4" /> : <MapIcon className="size-4" />}
+                  {v === "list" ? "목록" : "동선 지도"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {items !== undefined && view === "map" && items.length > 0 ? (
+            <RouteView key={routeDay ?? "auto"} tripId={trip.id} days={days} items={items} initialDay={routeDay} />
+          ) : items === undefined ? (
             <div className="mt-6 flex flex-col gap-2" aria-busy="true" aria-label="일정 불러오는 중">
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-16 w-full rounded-lg" />
@@ -91,6 +128,10 @@ export function ItineraryView() {
               days={days}
               items={items}
               onAddCustom={(day) => setAddTarget({ kind: "custom", day })}
+              onShowRoute={(day) => {
+                setRouteDay(day);
+                setView("map");
+              }}
             />
           )}
 

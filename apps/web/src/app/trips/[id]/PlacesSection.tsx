@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   CheckCircle2Icon,
   ExternalLinkIcon,
@@ -11,6 +12,7 @@ import {
   MoreHorizontalIcon,
   PlusIcon,
   RotateCcwIcon,
+  SearchIcon,
   Trash2Icon,
   XCircleIcon,
 } from "lucide-react";
@@ -21,7 +23,7 @@ import { categoryOf, sortCandidates } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -159,9 +161,14 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
       {view === "map" ? (
         <div className="mt-3">
           <TripMap center={center} pins={pins} />
-          <p className="mt-1 text-xs text-muted-foreground">
-            {pins.length > 0 ? "진한 점은 확정, 연한 점은 투표 중이에요." : "장소 검색으로 올린 후보가 지도에 표시돼요."}
-          </p>
+          <div className="mt-1 flex items-start justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              {pins.length > 0 ? "진한 점은 확정, 연한 점은 투표 중이에요." : "장소 검색으로 올린 후보가 지도에 표시돼요."}
+            </p>
+            <Link href={`/trips/${tripId}/explore`} className={buttonVariants({ variant: "ghost", size: "sm", className: "shrink-0" })}>
+              <SearchIcon /> 지도에서 찾기
+            </Link>
+          </div>
         </div>
       ) : null}
 

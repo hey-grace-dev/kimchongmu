@@ -69,11 +69,14 @@ export function ItineraryBoard({
   days,
   items,
   onAddCustom,
+  onShowRoute,
 }: {
   tripId: number;
   days: string[];
   items: ItineraryItem[];
   onAddCustom: (day: string) => void;
+  /** 그날 동선을 지도로 보기 (위치 있는 장소가 있는 날에만 버튼이 보인다) */
+  onShowRoute?: (day: string) => void;
 }) {
   const move = useMoveItinerary(tripId);
   /**
@@ -186,6 +189,7 @@ export function ItineraryBoard({
               byId={byId}
               onOpen={setOpenId}
               onAdd={() => onAddCustom(day)}
+              onShowRoute={onShowRoute ? () => onShowRoute(day) : undefined}
             />
           ))}
         </div>
@@ -210,6 +214,7 @@ function DayColumn({
   byId,
   onOpen,
   onAdd,
+  onShowRoute,
 }: {
   day: string;
   index: number;
@@ -217,6 +222,7 @@ function DayColumn({
   byId: Map<number, ItineraryItem>;
   onOpen: (id: number) => void;
   onAdd: () => void;
+  onShowRoute?: () => void;
 }) {
   // 빈 날에도 끌어다 놓을 수 있게 날짜 칸 자체를 놓을 곳으로 만든다.
   // 항목이 있는 날은 항목 위에 놓으면 되므로 끈다: 켜 두면 키보드 ↑↓가 날짜 칸을 "가장 가까운 곳"으로 잡아
@@ -225,10 +231,17 @@ function DayColumn({
   const headingId = `day-${day}`;
   return (
     <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="flex items-baseline gap-2 text-sm">
-        <span className="font-semibold">{index + 1}일차</span>
-        <span className="text-muted-foreground">{formatDay(day)}</span>
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={headingId} className="flex items-baseline gap-2 text-sm">
+          <span className="font-semibold">{index + 1}일차</span>
+          <span className="text-muted-foreground">{formatDay(day)}</span>
+        </h2>
+        {onShowRoute && ids.some((id) => byId.get(id)?.place?.lat != null) ? (
+          <Button variant="ghost" size="sm" className="h-7 text-primary" onClick={onShowRoute} aria-label={`${index + 1}일차 동선 지도`}>
+            <MapIcon /> 동선
+          </Button>
+        ) : null}
+      </div>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ol
           ref={setNodeRef}

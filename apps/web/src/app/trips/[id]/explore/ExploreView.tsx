@@ -1,0 +1,337 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { ArrowLeftIcon, ExternalLinkIcon, PlusIcon, RotateCwIcon, SearchIcon } from "lucide-react";
+import { toast } from "sonner";
+import { geoPlace, geoSearch, type GeoPlace, type Place, type PlaceCategory } from "@/lib/api";
+import { usePlaces, useAddPlace } from "@/lib/placeQueries";
+import { categoryOf } from "@/lib/places";
+import { cn } from "@/lib/utils";
+import { distanceMeters, pinElement, useMapLibre, type LatLng } from "@/components/map/useMapLibre";
+import { useGeoEnabled } from "@/components/PlaceSearch";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { useCurrentTrip } from "../TripContext";
+
+/** 지도에서 찾은 장소 하나 (Google 검색 결과, 또는 검색이 꺼져 있을 때 지도에서 누른 가게) */
+type Found = {
+  key: string;
+  placeId: string | null;
+  name: string;
+  address: string | null;
+  lat: number;
+  lng: number;
+  category: PlaceCategory;
+  mapUrl: string | null;
+};
+
+const RESULT_COLOR = "#e11d48"; // 검색 결과: 진한 분홍 (이미 올린 후보의 민트색과 구분)
+const SAVED_COLORS = { confirmed: "#059669", candidate: "#34d399" };
+
+const fromGeo = (p: GeoPlace): Found | null =>
+  p.lat == null || p.lng == null
+    ? null
+    : { key: p.placeId, placeId: p.placeId, name: p.name, address: p.address, lat: p.lat, lng: p.lng, category: p.category, mapUrl: p.mapUrl };
+
+/** 이미 후보에 있는 곳인지: 이름이 같거나 25m 안에 있으면 같은 곳으로 본다 */
+function alreadyAdded(places: Place[] | undefined, f: Found): boolean {
+  return (places ?? []).some(
+    (p) => p.status !== "dropped" && (p.name === f.name || (p.lat != null && p.lng != null && distanceMeters(p as LatLng, f) < 25)),
+  );
+}
+
+const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
+
+/**
+ * 지도에서 찾기
+ * - 검색하면 지도 가운데 근처의 결과가 번호 핀으로 찍힌다. 핀이나 아래 목록을 누르면 카드가 뜨고, 바로 후보로 올린다.
+ * - 지도에 보이는 가게·명소 이름을 눌러도 그곳을 찾아 준다.
+ * - 지도를 옮기면 "이 지역에서 다시 검색"으로 그 동네에서 다시 찾는다.
+ * - 이미 올린 후보는 민트색 점으로 같이 보여서, 어디에 몰려 있는지 한눈에 본다.
+ */
+export function ExploreView() {
+  const trip = useCurrentTrip();
+  const geoEnabled = useGeoEnabled();
+  const { data: places } = usePlaces(trip.id);
+  const add = useAddPlace(trip.id);
+
+  const container = useRef<HTMLDivElement>(null);
+  const [start] = useState<LatLng | undefined>(() => (trip.lat != null && trip.lng != null ? { lat: trip.lat, lng: trip.lng } : undefined));
+  const loaded = useMapLibre(container, { center: start, zoom: start ? 14 : 2 });
+
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Found[]>([]);
+  const [selected, setSelected] = useState<Found | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [searchedNear, setSearchedNear] = useState<LatLng | null>(null);
+  const [moved, setMoved] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  const center = (): LatLng | undefined => {
+    if (!loaded) return start;
+    const c = loaded.map.getCenter();
+    return { lat: c.lat, lng: c.lng };
+  };
+
+  async function search(q: string) {
+    const text = q.trim();
+    if (text.length < 2) {
+      setNotice("두 글자 이상 적어 주세요");
+      return;
+    }
+    const near = center();
+    setSearching(true);
+    setNotice(null);
+    try {
+      const found = (await geoSearch(text, near)).map(fromGeo).filter((f): f is Found => f !== null);
+      setResults(found);
+      setSelected(null);
+      setSearchedNear(near ?? null);
+      setMoved(false);
+      if (found.length === 0) setNotice("이 근처에서 찾지 못했어요. 다른 이름으로 찾아보거나 지도를 옮겨 보세요.");
+      else if (loaded) {
+        const bounds = new loaded.lib.LngLatBounds();
+        found.forEach((f) => bounds.extend([f.lng, f.lat]));
+        loaded.map.fitBounds(bounds, { padding: { top: 48, left: 48, right: 56, bottom: 72 }, maxZoom: 16 });
+      }
+    } catch {
+      setNotice("검색하지 못했어요. 잠시 후 다시 해 주세요.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void search(query);
+  }
+
+  function pick(f: Found) {
+    setSelected(f);
+    loaded?.map.easeTo({ center: [f.lng, f.lat], zoom: Math.max(loaded.map.getZoom(), 15) });
+  }
+
+  // 지도에서 가게·명소 이름을 누르면: 검색이 켜져 있으면 그 이름으로 그 자리 근처를 찾아 가장 가까운 곳을, 꺼져 있으면 지도 정보 그대로
+  const geoEnabledRef = useRef(geoEnabled);
+  useEffect(() => {
+    geoEnabledRef.current = geoEnabled;
+  }, [geoEnabled]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const { map } = loaded;
+    const onClick = async (e: import("maplibre-gl").MapMouseEvent) => {
+      const feature = map.queryRenderedFeatures(e.point).find((f) => f.sourceLayer === "poi" && f.properties?.name);
+      if (!feature) return;
+      const name = String(feature.properties["name:ko"] ?? feature.properties.name);
+      const at: LatLng =
+        feature.geometry.type === "Point"
+          ? { lng: feature.geometry.coordinates[0], lat: feature.geometry.coordinates[1] }
+          : { lat: e.lngLat.lat, lng: e.lngLat.lng };
+      const fallback: Found = { key: `osm:${feature.id ?? name}`, placeId: null, name, address: null, ...at, category: "etc", mapUrl: null };
+
+      if (!geoEnabledRef.current) {
+        setSelected(fallback);
+        return;
+      }
+      setSearching(true);
+      try {
+        const found = (await geoSearch(name, at)).map(fromGeo).filter((f): f is Found => f !== null);
+        const nearest = found.sort((a, b) => distanceMeters(a, at) - distanceMeters(b, at))[0];
+        const hit = nearest && distanceMeters(nearest, at) < 300 ? nearest : fallback;
+        setResults((list) => (list.some((r) => r.key === hit.key) ? list : [hit, ...list]));
+        setSelected(hit);
+      } catch {
+        setSelected(fallback);
+      } finally {
+        setSearching(false);
+      }
+    };
+    // 이름 위에 올리면 손가락 모양 (누를 수 있다는 표시)
+    const onMove = (e: import("maplibre-gl").MapMouseEvent) => {
+      const hit = map.queryRenderedFeatures(e.point).some((f) => f.sourceLayer === "poi" && f.properties?.name);
+      map.getCanvas().style.cursor = hit ? "pointer" : "";
+    };
+    map.on("click", onClick);
+    map.on("mousemove", onMove);
+    return () => {
+      map.off("click", onClick);
+      map.off("mousemove", onMove);
+    };
+  }, [loaded]);
+
+  // 검색한 뒤 지도를 500m 넘게 옮기면 "이 지역에서 다시 검색"을 보여준다
+  useEffect(() => {
+    if (!loaded || !searchedNear) return;
+    const { map } = loaded;
+    const onMoveEnd = () => {
+      const c = map.getCenter();
+      setMoved(distanceMeters(searchedNear, { lat: c.lat, lng: c.lng }) > 500);
+    };
+    map.on("moveend", onMoveEnd);
+    return () => {
+      map.off("moveend", onMoveEnd);
+    };
+  }, [loaded, searchedNear]);
+
+  // 핀: 이미 올린 후보(민트 점) + 검색 결과(번호 핀). 고른 곳은 크게
+  const savedPins = useMemo(
+    () => (places ?? []).filter((p) => p.status !== "dropped" && p.lat != null && p.lng != null),
+    [places],
+  );
+  useEffect(() => {
+    if (!loaded) return;
+    const { lib, map } = loaded;
+    const markers: import("maplibre-gl").Marker[] = [];
+    for (const p of savedPins) {
+      const el = pinElement({ color: SAVED_COLORS[p.status === "confirmed" ? "confirmed" : "candidate"], size: 14, ariaLabel: `이미 올린 후보: ${p.name}` });
+      markers.push(
+        new lib.Marker({ element: el })
+          .setLngLat([p.lng!, p.lat!])
+          .setPopup(new lib.Popup({ offset: 10, closeButton: false }).setText(p.name))
+          .addTo(map),
+      );
+    }
+    results.forEach((f, i) => {
+      const isSelected = selected?.key === f.key;
+      const el = pinElement({ label: String(i + 1), color: RESULT_COLOR, size: isSelected ? 30 : 22, ariaLabel: `${i + 1}. ${f.name}` });
+      if (isSelected) el.style.zIndex = "2";
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        pick(f);
+      });
+      markers.push(new lib.Marker({ element: el }).setLngLat([f.lng, f.lat]).addTo(map));
+    });
+    // 검색 결과에 없는 곳(지도에서 누른 곳)을 골랐으면 그 자리에도 핀
+    if (selected && !results.some((r) => r.key === selected.key)) {
+      markers.push(new lib.Marker({ element: pinElement({ color: RESULT_COLOR, size: 30, ariaLabel: selected.name }) }).setLngLat([selected.lng, selected.lat]).addTo(map));
+    }
+    return () => markers.forEach((m) => m.remove());
+    // pick은 매번 새로 만들어지지만 하는 일은 같다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, savedPins, results, selected]);
+
+  async function addSelected() {
+    if (!selected) return;
+    setAdding(true);
+    try {
+      // 현지어 주소(택시 기사용)·정확한 분류는 상세 조회에만 있다. 실패해도 검색 결과만으로 올린다
+      const detail = selected.placeId && geoEnabled ? await geoPlace(selected.placeId, newSession()).catch(() => null) : null;
+      const place = await add.mutateAsync({
+        name: selected.name,
+        address: (detail?.address ?? selected.address) || undefined,
+        localAddress: detail?.localAddress ?? undefined,
+        mapUrl: (detail?.mapUrl ?? selected.mapUrl) || undefined,
+        category: detail?.category ?? selected.category,
+        lat: selected.lat,
+        lng: selected.lng,
+      });
+      toast.success(`"${place.name}"을(를) 후보로 올렸어요`);
+    } catch {
+      toast.error("후보를 올리지 못했어요");
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  const selectedAdded = selected ? alreadyAdded(places, selected) : false;
+  const googleUrl = selected
+    ? (selected.mapUrl ??
+      `https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}` +
+        (selected.placeId ? `&query_place_id=${encodeURIComponent(selected.placeId)}` : ""))
+    : null;
+
+  return (
+    <>
+      <Link href={`/trips/${trip.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+        <ArrowLeftIcon className="size-4" /> {trip.title}
+      </Link>
+      <h1 className="mt-2 text-2xl font-bold">지도에서 찾기</h1>
+
+      {geoEnabled ? (
+        <form onSubmit={onSubmit} className="mt-4 flex gap-2" role="search">
+          <Input
+            aria-label="장소 검색"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="딤섬, 야경, 카페 … 이름이나 종류"
+            enterKeyHint="search"
+            maxLength={100}
+          />
+          <Button type="submit" disabled={searching} aria-label="검색">
+            {searching ? <Spinner /> : <SearchIcon />}
+          </Button>
+        </form>
+      ) : (
+        <p className="mt-3 text-sm text-muted-foreground">장소 검색이 꺼져 있어요. 지도에 보이는 가게·명소 이름을 눌러 고를 수 있어요.</p>
+      )}
+
+      <div className="relative mt-3">
+        <div ref={container} className="h-[55vh] min-h-72 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="장소 찾는 지도" />
+        {moved && geoEnabled && query.trim().length >= 2 ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="absolute top-3 left-1/2 -translate-x-1/2 bg-background shadow-md"
+            onClick={() => void search(query)}
+            disabled={searching}
+          >
+            <RotateCwIcon /> 이 지역에서 다시 검색
+          </Button>
+        ) : null}
+        {!loaded ? <div className="absolute inset-0 flex items-center justify-center"><Spinner /></div> : null}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">지도의 가게·명소 이름을 눌러도 찾아줘요. 민트색 점은 이미 올린 후보예요.</p>
+      {notice ? <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p> : null}
+
+      {selected ? (
+        <section aria-label="고른 장소" className="mt-3 rounded-lg border border-primary/40 bg-accent/30 p-3">
+          <p className="text-xs text-muted-foreground">{categoryOf(selected.category).label}</p>
+          <h2 className="font-semibold">{selected.name}</h2>
+          {selected.address ? <p className="mt-0.5 text-sm text-muted-foreground">{selected.address}</p> : null}
+          <div className="mt-3 flex gap-2">
+            {googleUrl ? (
+              <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                구글 지도 <ExternalLinkIcon />
+              </a>
+            ) : null}
+            <Button size="sm" className="flex-1" onClick={() => void addSelected()} disabled={adding || selectedAdded}>
+              {adding ? <Spinner /> : <PlusIcon />}
+              {selectedAdded ? "이미 후보에 있어요" : "후보로 올리기"}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      {results.length > 0 ? (
+        <ol className="mt-3 flex flex-col gap-1.5" aria-label="검색 결과">
+          {results.map((f, i) => (
+            <li key={f.key}>
+              <button
+                type="button"
+                onClick={() => pick(f)}
+                aria-current={selected?.key === f.key}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left",
+                  selected?.key === f.key ? "border-primary bg-accent/40" : "border-border hover:bg-muted",
+                )}
+              >
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: RESULT_COLOR }}>
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{f.name}</span>
+                  {f.address ? <span className="block truncate text-xs text-muted-foreground">{f.address}</span> : null}
+                </span>
+                {alreadyAdded(places, f) ? <span className="shrink-0 text-xs text-primary">올림</span> : null}
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </>
+  );
+}

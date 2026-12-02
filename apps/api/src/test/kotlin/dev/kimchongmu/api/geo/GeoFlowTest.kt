@@ -44,6 +44,7 @@ class GeoFlowTest(
         val postgres = PostgreSQLContainer("postgres:16-alpine")
 
         val detailCalls = AtomicInteger()
+        val searchCalls = AtomicInteger()
         val HK = PlaceInfo("hk-dimsum", "딤섬집", "홍콩 침사추이 하노이 로드 18", 22.29, 114.17, "HK", "https://maps.google.com/?cid=1", "chinese_restaurant")
     }
 
@@ -62,8 +63,10 @@ class GeoFlowTest(
                 return if (languageCode == "zh-HK") HK.copy(address = "香港九龍尖沙咀河內道18號") else HK
             }
 
-            override fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int) =
-                listOf(PlaceInfo("peak", "빅토리아 피크", "홍콩", 22.27, 114.15, "HK", null, "tourist_attraction"))
+            override fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int): List<PlaceInfo> {
+                searchCalls.incrementAndGet()
+                return listOf(PlaceInfo("peak", "빅토리아 피크", "홍콩", 22.27, 114.15, "HK", null, "tourist_attraction"))
+            }
         }
     }
 
@@ -116,6 +119,26 @@ class GeoFlowTest(
             jsonPath("$[0].category") { value("sight") }
         }
         mockMvc.get("/api/trips/${trip["id"]}/recommendations") { cookie(login()) }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `지도에서 찾기 - 여러 곳을 좌표와 함께 주고, 같은 검색어·같은 동네는 다시 묻지 않는다`() {
+        val me = login()
+        val before = searchCalls.get()
+        repeat(2) {
+            mockMvc.get("/api/geo/search?q=전망대&lat=22.281&lng=114.158") { cookie(me) }.andExpect {
+                status { isOk() }
+                jsonPath("$[0].placeId") { value("peak") }
+                jsonPath("$[0].lat") { value(22.27) }
+                jsonPath("$[0].currency") { value("HKD") }
+                jsonPath("$[0].category") { value("sight") }
+            }
+        }
+        // 0.003도(약 300m) 옮긴 곳은 같은 동네로 보고 저장해 둔 결과를 쓴다
+        mockMvc.get("/api/geo/search?q=전망대&lat=22.283&lng=114.159") { cookie(me) }.andExpect { status { isOk() } }
+        assertEquals(1, searchCalls.get() - before)
+        mockMvc.get("/api/geo/search?q=전") { cookie(me) }.andExpect { jsonPath("$.length()") { value(0) } }
+        mockMvc.get("/api/geo/search?q=전망대").andExpect { status { isUnauthorized() } }
     }
 
     @Test

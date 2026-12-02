@@ -36,6 +36,7 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
     private val clock: Clock = Clock.systemUTC()
     private val detailCache = TtlCache<String, PlaceDetail?>(Duration.ofDays(1), 1_000)
     private val recommendCache = TtlCache<String, List<PlaceDetail>>(Duration.ofDays(1), 300)
+    private val searchCache = TtlCache<String, List<PlaceDetail>>(Duration.ofDays(1), 500)
 
     val enabled: Boolean get() = places.enabled
 
@@ -49,6 +50,23 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
     fun detail(placeId: String, sessionToken: String?): PlaceDetail {
         requireEnabled()
         return detailCache.getOrPut(placeId) { load(placeId, sessionToken) } ?: throw NotFoundException("장소를 찾을 수 없어요")
+    }
+
+    /**
+     * 지도에서 찾기: 검색어에 맞는 장소 여러 곳(최대 15)을 좌표와 함께. 지도 가운데(lat, lng) 근처를 먼저 보여준다.
+     * 같은 검색어·같은 동네(좌표를 소수 둘째 자리, 약 1km로 반올림)는 하루 동안 다시 묻지 않는다.
+     */
+    fun search(input: String, lat: Double?, lng: Double?): List<PlaceDetail> {
+        requireEnabled()
+        val q = input.trim().take(100)
+        if (q.length < 2) return emptyList()
+        val near = if (lat != null && lng != null && lat in -90.0..90.0 && lng in -180.0..180.0) lat to lng else null
+        val key = "$q|${near?.let { "%.2f,%.2f".format(Locale.ROOT, it.first, it.second) }}"
+        return searchCache.getOrPut(key) {
+            places.searchText(q, near?.first, near?.second, 15).map { info ->
+                PlaceDetail(info, localAddress = null, currency = currencyOf(info.countryCode), category = categoryOf(info.primaryType))
+            }
+        }
     }
 
     /** 여행 목적지 근처 추천 명소. 목적지(좌표나 도시 이름)가 없으면 빈 목록 */

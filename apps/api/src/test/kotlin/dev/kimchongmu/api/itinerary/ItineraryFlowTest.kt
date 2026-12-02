@@ -74,10 +74,10 @@ class ItineraryFlowTest(
     }
 
     /** 후보를 올리고 총무가 확정한 장소 */
-    private fun confirmedPlace(t: Trip, name: String): Long {
+    private fun confirmedPlace(t: Trip, name: String, coords: String = ""): Long {
         val place = readMap(
             mockMvc.post("/api/trips/${t.id}/places") {
-                cookie(t.friend); contentType = MediaType.APPLICATION_JSON; content = """{"name":"$name"}"""
+                cookie(t.friend); contentType = MediaType.APPLICATION_JSON; content = """{"name":"$name"$coords}"""
             }.andReturn().response.contentAsString,
         )
         mockMvc.post("/api/places/${place["id"]}/confirm") { cookie(t.organizer) }.andExpect { status { isOk() } }
@@ -119,6 +119,17 @@ class ItineraryFlowTest(
         addPlace(t, peak, DAY2)
 
         assertEquals(mapOf(DAY1 to listOf("딤섬집", "공항 이동"), DAY2 to listOf("빅토리아 피크")), names(t))
+    }
+
+    @Test
+    fun `일정의 장소에는 좌표가 같이 온다 (동선 지도용)`() {
+        val t = trip()
+        addPlace(t, confirmedPlace(t, "딤섬집", ""","lat":22.29,"lng":114.17"""))
+        addPlace(t, confirmedPlace(t, "직접 적은 곳"))
+        val (withCoords, without) = list(t).map { it["place"] as Map<*, *> }
+        assertEquals(22.29, withCoords["lat"])
+        assertEquals(114.17, withCoords["lng"])
+        assertEquals(null, without["lat"])
     }
 
     @Test

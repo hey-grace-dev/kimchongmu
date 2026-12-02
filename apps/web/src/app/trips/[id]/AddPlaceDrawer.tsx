@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { MapIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { GeoPlace, PlaceCategory } from "@/lib/api";
 import { useAddPlace } from "@/lib/placeQueries";
 import { placeCategories } from "@/lib/places";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Drawer,
   DrawerContent,
@@ -95,6 +97,13 @@ export function AddPlaceDrawer({
           </DrawerHeader>
 
           <div className="flex flex-col gap-4 px-4">
+            <Link
+              href={`/trips/${tripId}/explore`}
+              onClick={() => setOpen(false)}
+              className={buttonVariants({ variant: "outline", className: "w-full" })}
+            >
+              <MapIcon /> 지도에서 찾기
+            </Link>
             {geoEnabled ? (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="place-search">장소 검색</Label>

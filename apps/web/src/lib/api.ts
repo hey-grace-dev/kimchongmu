@@ -163,6 +163,12 @@ export const geoAutocomplete = (q: string, session: string, kind: "city" | "plac
 export const geoPlace = (placeId: string, session: string) =>
   apiFetch<GeoPlace>(`/api/geo/places/${encodeURIComponent(placeId)}?session=${session}`);
 
+/** 지도에서 찾기: 검색어에 맞는 장소 여러 곳(좌표 포함). near(지도 가운데) 근처를 먼저 */
+export const geoSearch = (q: string, near?: { lat: number; lng: number }) =>
+  apiFetch<GeoPlace[]>(
+    `/api/geo/search?q=${encodeURIComponent(q)}` + (near ? `&lat=${near.lat.toFixed(5)}&lng=${near.lng.toFixed(5)}` : ""),
+  );
+
 export const fetchRecommendations = (tripId: number) => apiFetch<GeoPlace[]>(`/api/trips/${tripId}/recommendations`);
 
 export const fetchPlaces = (tripId: number) => apiFetch<Place[]>(`/api/trips/${tripId}/places`);
@@ -188,7 +194,7 @@ export async function deletePlace(placeId: number): Promise<void> {
 export const updateTripDates = (tripId: number, startDate: string, endDate: string) =>
   apiFetch<Trip>(`/api/trips/${tripId}/dates`, { method: "PUT", body: JSON.stringify({ startDate, endDate }) });
 
-export type ItineraryPlace = Pick<Place, "id" | "name" | "address" | "localAddress" | "mapUrl" | "category">;
+export type ItineraryPlace = Pick<Place, "id" | "name" | "address" | "localAddress" | "mapUrl" | "category" | "lat" | "lng">;
 
 export type ItineraryItem = {
   id: number;
