@@ -259,6 +259,20 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 1. `node scripts/vapid-keys.mjs` → 나온 두 줄을 Render api 서비스 Environment에 넣는다.
 2. 임의 문자열 하나를 Render `CRON_TOKEN`과 GitHub 저장소 Secrets `CRON_TOKEN`에 같이 넣고, Secrets `API_URL`에 Render 주소를 넣는다.
 
+## 자동 화면 테스트 (Playwright)
+
+실제 브라우저(휴대폰 크기)로 사용자처럼 눌러 본다. PR마다 CI(`e2e` 작업)에서 돈다.
+- 여행 만들기 → 초대 링크로 참여 → 친구가 올린 후보가 새로고침 없이 보이고 투표
+- 할 일 맡기기 → 담당자가 완료, 공용 준비물 실시간 공유, 개인 준비물은 본인만
+- 여행을 한 번 연 뒤 인터넷을 끊어도 당일 모드가 열림
+
+로컬 실행 (오프라인 테스트 때문에 프로덕션 빌드에 대고 돈다)
+```bash
+cd apps/api && TEST_LOGIN=true WEB_ORIGINS=http://localhost:3100 ./gradlew bootRun
+cd apps/web && pnpm build && pnpm start -p 3100
+cd apps/web && pnpm e2e
+```
+
 ## 디자인 토큰
 
 `apps/web/src/app/globals.css`에서 원시 팔레트와 의미 토큰(`--primary`, `--text-muted` 등)을 나눠 관리한다. 컴포넌트는 의미 토큰만 쓰고, 다크 모드는 의미 토큰 값만 바꾼다. shadcn/ui가 쓰는 색 이름(`--background`, `--muted` 등)도 이 토큰에 연결돼 있다.
