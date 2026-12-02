@@ -156,4 +156,16 @@ class AuthFlowTest(
     fun `테스트 전용 로그인은 기본으로 꺼져 있다(주소가 없다)`() {
         mockMvc.post("/api/auth/test-login?name=총무").andExpect { status { isNotFound() } }
     }
+
+    @Test
+    fun `로그인 여부 확인은 로그인 안 했어도 200 (user가 null)`() {
+        mockMvc.get("/api/auth/session").andExpect {
+            status { isOk() }
+            jsonPath("$.user") { value(null as Any?) }
+        }
+        mockMvc.get("/api/auth/session") { cookie(Cookie(SESSION_COOKIE, "가짜-토큰")) }.andExpect {
+            status { isOk() }
+            jsonPath("$.user") { value(null as Any?) }
+        }
+    }
 }

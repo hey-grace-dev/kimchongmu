@@ -32,14 +32,9 @@ export type HealthResponse = { status: "ok"; version: string };
 
 export type Me = { id: number; nickname: string; avatarUrl: string | null };
 
-/** 지금 로그인한 사람. 로그인 안 했으면 null (서버가 401을 돌려준 경우) */
+/** 지금 로그인한 사람. 로그인 안 했으면 null (401 오류 대신 200 + null로 받는다) */
 export async function fetchMe(): Promise<Me | null> {
-  try {
-    return await apiFetch<Me>("/api/me");
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) return null;
-    throw e;
-  }
+  return (await apiFetch<{ user: Me | null }>("/api/auth/session")).user;
 }
 
 export async function logout(): Promise<void> {

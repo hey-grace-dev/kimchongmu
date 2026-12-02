@@ -1,23 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchMyTrips, type TripSummary } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { fetchMyTrips } from "@/lib/api";
+import { useMe } from "@/lib/expenseQueries";
 import { tripSubtitle } from "@/lib/format";
 
-/** 로그인한 사람의 여행 목록. 로그인 안 했거나 여행이 없으면 아무것도 그리지 않는다. */
+/**
+ * 로그인한 사람의 여행 목록. 로그인 안 했거나 여행이 없으면 아무것도 그리지 않는다.
+ * 로그인을 먼저 확인하고 그때만 목록을 부른다 (로그인 안 한 방문자에게 401 오류가 쌓이지 않게).
+ */
 export function MyTrips() {
-  const [trips, setTrips] = useState<TripSummary[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchMyTrips()
-      .then((t) => !cancelled && setTrips(t))
-      .catch(() => !cancelled && setTrips([])); // 401(로그인 전)이면 빈 목록처럼 처리
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data: me } = useMe();
+  const { data: trips } = useQuery({ queryKey: ["my-trips"], queryFn: fetchMyTrips, enabled: !!me, retry: false });
 
   if (!trips || trips.length === 0) return null;
 

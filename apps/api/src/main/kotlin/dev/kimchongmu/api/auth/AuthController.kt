@@ -20,6 +20,9 @@ import java.util.Base64
 
 data class MeResponse(val id: Long, val nickname: String, val avatarUrl: String?)
 
+/** 로그인 여부 확인용. 로그인 안 했으면 user가 null (401이 아니라 200) */
+data class SessionResponse(val user: MeResponse?)
+
 /**
  * 카카오 로그인 흐름
  * 1. 웹의 "카카오로 시작하기" → GET /api/auth/kakao/login
@@ -93,6 +96,16 @@ class AuthController(
         // 토큰은 유효하지만 사용자가 지워진 경우도 로그인 안 한 것으로 본다
         val found = users.findById(user.id) ?: throw UnauthorizedException()
         return MeResponse(found.id, found.nickname, found.avatarUrl)
+    }
+
+    /**
+     * "지금 로그인했나?"만 궁금할 때 쓴다 (첫 화면 등).
+     * /api/me는 로그인 안 했으면 401인데, 로그인 안 한 방문자가 흔한 화면에서는 그게 매번 오류로 기록된다.
+     */
+    @GetMapping("/auth/session")
+    fun session(@CookieValue(SESSION_COOKIE, required = false) token: String?): SessionResponse {
+        val user = token?.let(tokens::verify)?.let(users::findById)
+        return SessionResponse(user?.let { MeResponse(it.id, it.nickname, it.avatarUrl) })
     }
 
     @PostMapping("/auth/logout")

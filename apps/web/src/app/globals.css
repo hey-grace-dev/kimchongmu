@@ -17,16 +17,20 @@
   --palette-mint-500: #10b981;
   --palette-mint-600: #059669;
   --palette-mint-700: #047857;
+  --palette-mint-800: #065f46;
   --palette-gray-0: #ffffff;
   --palette-gray-50: #f8fafc;
   --palette-gray-100: #f1f5f9;
   --palette-gray-200: #e2e8f0;
   --palette-gray-400: #94a3b8;
+  --palette-gray-500: #64748b;
   --palette-gray-600: #475569;
   --palette-gray-800: #1e293b;
   --palette-gray-900: #0f172a;
   --palette-red-500: #ef4444;
+  --palette-red-600: #dc2626;
   --palette-amber-500: #f59e0b;
+  --palette-amber-700: #b45309;
 
   /* semantic */
   --bg: var(--palette-gray-0);
@@ -35,13 +39,14 @@
   --border: var(--palette-gray-200);
   --text: var(--palette-gray-900);
   --text-muted: var(--palette-gray-600);
-  --text-subtle: var(--palette-gray-400);
-  --primary: var(--palette-mint-600);
-  --primary-hover: var(--palette-mint-700);
+  /* 글자로 쓰는 색은 흰 바탕과의 대비가 4.5:1 이상이어야 읽기 쉽다(WCAG AA). 그래서 한 단계 진한 색을 쓴다 */
+  --text-subtle: var(--palette-gray-500); /* 4.8:1 (gray-400은 2.6:1) */
+  --primary: var(--palette-mint-700); /* 5.5:1 (mint-600은 3.8:1) */
+  --primary-hover: var(--palette-mint-800);
   --primary-soft: var(--palette-mint-50);
   --on-primary: var(--palette-gray-0);
-  --danger: var(--palette-red-500);
-  --warning: var(--palette-amber-500);
+  --danger: var(--palette-red-600); /* 4.8:1 */
+  --warning: var(--palette-amber-700); /* 5.0:1 */
 
   /* shape */
   --radius-sm: 8px;
@@ -76,9 +81,11 @@
     --border: #334155;
     --text: var(--palette-gray-50);
     --text-muted: var(--palette-gray-400);
-    --text-subtle: var(--palette-gray-600);
+    --text-subtle: var(--palette-gray-400); /* 어두운 바탕에서는 밝은 회색이어야 읽힌다 */
     --primary: var(--palette-mint-500);
     --primary-hover: var(--palette-mint-600);
+    /* 밝은 민트 버튼 위 흰 글자는 대비가 2.5:1이라 어두운 글자로 (7:1) */
+    --on-primary: var(--palette-gray-900);
     --primary-soft: #064e3b;
   }
 }

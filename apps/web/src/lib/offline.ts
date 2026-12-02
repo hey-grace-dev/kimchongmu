@@ -51,7 +51,7 @@ export async function saveTripForOffline(tripId: number, voucherUrls: string[]) 
     type: "warm",
     pages: ["/", base, `${base}/itinerary`, `${base}/bookings`, `${base}/settlement`, `${base}/today`],
     data: [
-      "/api/me",
+      "/api/auth/session",
       "/api/trips",
       `/api/trips/${tripId}`,
       `/api/trips/${tripId}/places`,

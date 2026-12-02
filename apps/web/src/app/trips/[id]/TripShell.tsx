@@ -1,11 +1,15 @@
 "use client";
 
 import { use, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon, SunIcon, WalletIcon } from "lucide-react";
-import { ApiError } from "@/lib/api";
-import { useBookings } from "@/lib/bookingQueries";
+import { ApiError, fetchBookings, fetchItinerary, fetchMe, fetchPlaces, fetchSettlement } from "@/lib/api";
+import { bookingsKey, useBookings } from "@/lib/bookingQueries";
+import { settlementKey } from "@/lib/expenseQueries";
+import { itineraryKey } from "@/lib/itineraryQueries";
+import { placesKey } from "@/lib/placeQueries";
 import { saveTripForOffline } from "@/lib/offline";
 import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
@@ -26,6 +30,7 @@ export function TripShell({ params, children }: { params: Promise<{ id: string }
   const router = useRouter();
   const pathname = usePathname();
   const { data: trip, error } = useTrip(tripId, validId);
+  usePrefetchTripLists(tripId, validId);
   const status = error instanceof ApiError ? error.status : null;
 
   useEffect(() => {
@@ -45,6 +50,26 @@ export function TripShell({ params, children }: { params: Promise<{ id: string }
       <TripTabs tripId={trip.id} />
     </TripProvider>
   );
+}
+
+/**
+ * 여행 정보와 동시에 각 탭이 쓰는 목록도 미리 불러온다.
+ * 이렇게 안 하면 "여행 정보 도착 → 화면 그림 → 그제야 후보 목록 요청" 순서로 기다림이 이어진다(느린 휴대폰 망에서 1초 이상).
+ * 멤버가 아니면 이 요청들은 404로 끝나고 화면에는 쓰이지 않는다.
+ */
+function usePrefetchTripLists(tripId: number, enabled: boolean) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!enabled) return;
+    const lists = [
+      [placesKey(tripId), () => fetchPlaces(tripId)],
+      [itineraryKey(tripId), () => fetchItinerary(tripId)],
+      [bookingsKey(tripId), () => fetchBookings(tripId)],
+      [settlementKey(tripId), () => fetchSettlement(tripId)],
+      [["me"], fetchMe],
+    ] as const;
+    for (const [queryKey, queryFn] of lists) void qc.prefetchQuery({ queryKey, queryFn: queryFn as () => Promise<unknown> });
+  }, [qc, tripId, enabled]);
 }
 
 /** 멤버로 확인된 뒤에만 구독한다 (멤버가 아니면 서버가 404로 거절하고 재연결만 반복하게 된다) */
