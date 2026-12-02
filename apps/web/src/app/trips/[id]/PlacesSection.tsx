@@ -9,6 +9,7 @@ import {
   ListIcon,
   MapIcon,
   MoreHorizontalIcon,
+  PlusIcon,
   RotateCcwIcon,
   Trash2Icon,
   XCircleIcon,
@@ -31,10 +32,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGeoEnabled } from "@/components/PlaceSearch";
 import type { MapPin } from "@/components/TripMap";
-import { AddPlaceDrawer } from "./AddPlaceDrawer";
 import { Recommendations } from "./Recommendations";
 
 /** 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
+/** 후보 올리기 서랍은 처음 열 때 불러온다 (서랍·검색 코드가 커서 첫 화면을 늦추지 않게) */
+const loadAddPlaceDrawer = () => import("./AddPlaceDrawer").then((m) => m.AddPlaceDrawer);
+const AddPlaceDrawer = dynamic(loadAddPlaceDrawer, { ssr: false });
+
 const TripMap = dynamic(() => import("@/components/TripMap").then((m) => m.TripMap), {
   ssr: false,
   loading: () => <Skeleton className="h-80 w-full rounded-lg" />,
@@ -47,6 +51,9 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   const { data, isError } = usePlaces(tripId);
   const geoEnabled = useGeoEnabled();
   const [view, setView] = useState<"list" | "map">("list");
+  // adding: 서랍이 열려 있나, drawerLoaded: 한 번이라도 열었나 (닫힐 때 애니메이션이 끊기지 않게 계속 둔다)
+  const [adding, setAdding] = useState(false);
+  const [drawerLoaded, setDrawerLoaded] = useState(false);
   const vote = useVote(tripId);
   const status = useChangePlaceStatus(tripId);
   const del = useDeletePlace(tripId);
@@ -56,6 +63,12 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   useEffect(() => {
     if (loadFailed) toast.error("후보를 불러오지 못했어요");
   }, [loadFailed]);
+
+  // 첫 화면이 다 뜬 뒤 서랍 코드를 미리 받아 둔다 → 버튼을 눌렀을 때 기다리지 않게
+  useEffect(() => {
+    const t = setTimeout(() => void loadAddPlaceDrawer(), 3000);
+    return () => clearTimeout(t);
+  }, []);
   const places: Place[] | null = useMemo(() => data ?? (loadFailed ? [] : null), [data, loadFailed]);
 
   function toggleVote(place: Place) {
@@ -130,7 +143,16 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
               {view === "map" ? "목록" : "지도"}
             </Button>
           ) : null}
-          <AddPlaceDrawer tripId={tripId} bias={center} />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDrawerLoaded(true);
+              setAdding(true);
+            }}
+          >
+            <PlusIcon /> 후보 올리기
+          </Button>
         </div>
       </div>
 
@@ -179,6 +201,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
       )}
 
       {geoEnabled && places ? <Recommendations tripId={tripId} places={places} /> : null}
+      {drawerLoaded ? <AddPlaceDrawer tripId={tripId} bias={center} open={adding} onOpenChange={setAdding} /> : null}
     </section>
   );
 }

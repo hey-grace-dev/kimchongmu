@@ -56,6 +56,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 function shouldStoreApi(path) {
+  if (path === "/api/auth/session") return true; // 로그인 여부(내 이름)는 오프라인에서도 필요
   if (path.startsWith("/api/auth/") || path.startsWith("/api/geo/") || path.startsWith("/api/health")) return false;
   if (path.endsWith("/events")) return false; // 실시간 알림 연결
   return true;

@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { GeoPlace, PlaceCategory } from "@/lib/api";
 import { useAddPlace } from "@/lib/placeQueries";
 import { placeCategories } from "@/lib/places";
 import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Drawer,
   DrawerContent,
@@ -15,7 +14,6 @@ import {
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,9 +26,23 @@ import { PlaceSearch, useGeoEnabled } from "@/components/PlaceSearch";
  */
 const EMPTY = { name: "", address: "", localAddress: "", mapUrl: "" };
 
-export function AddPlaceDrawer({ tripId, bias }: { tripId: number; bias?: { lat: number; lng: number } }) {
+/**
+ * 후보 올리기 서랍. 열기 버튼은 PlacesSection에 있고, 이 파일(서랍·검색 코드, 100KB가량)은
+ * 처음 열 때 불러온다 — 여행 첫 화면이 더 빨리 뜨게.
+ */
+export function AddPlaceDrawer({
+  tripId,
+  bias,
+  open,
+  onOpenChange,
+}: {
+  tripId: number;
+  bias?: { lat: number; lng: number };
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const geoEnabled = useGeoEnabled();
-  const [open, setOpen] = useState(false);
+  const setOpen = onOpenChange;
   const [category, setCategory] = useState<PlaceCategory>("food");
   const [fields, setFields] = useState(EMPTY);
   // 검색으로 고른 장소의 좌표. 이름을 직접 고치면 다른 장소일 수 있어 지운다
@@ -75,9 +87,6 @@ export function AddPlaceDrawer({ tripId, bias }: { tripId: number; bias?: { lat:
 
   return (
     <Drawer open={open} onOpenChange={setOpen}>
-      <DrawerTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
-        <PlusIcon /> 후보 올리기
-      </DrawerTrigger>
       <DrawerContent>
         <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md flex-col">
           <DrawerHeader>
