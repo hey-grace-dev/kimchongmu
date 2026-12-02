@@ -3,10 +3,10 @@
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { ko } from "react-day-picker/locale";
-import { CalendarDaysIcon, XIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { buttonVariants } from "@/components/ui/button";
+import { CalendarPanel, calendarSizeClass } from "@/components/CalendarPanel";
 import { cn } from "@/lib/utils";
 import { formatDateRange } from "@/lib/format";
 
@@ -18,7 +18,7 @@ export function toIsoDate(date: Date): string {
 
 /**
  * 여행 기간 고르기 (range picker)
- * - 칸을 누르면 달력이 열리고, 가는 날 → 오는 날 순서로 두 번 누르면 기간이 정해진다.
+ * - 칸을 누르면 바로 아래에 달력이 펼쳐지고, 가는 날 → 오는 날 순서로 두 번 누르면 기간이 정해지며 접힌다.
  * - 고른 값은 화면에 보이지 않는 input(name="startDate"/"endDate")에도 넣어서,
  *   감싸는 <form>이 FormData로 그대로 읽을 수 있게 했다.
  */
@@ -33,49 +33,59 @@ export function DateRangePicker({ id }: { id?: string }) {
   const pickingEnd = Boolean(range?.from && (!range.to || range.from.getTime() === range.to.getTime()));
 
   return (
-    <>
+    <div>
       <input type="hidden" name="startDate" value={start} />
       <input type="hidden" name="endDate" value={end} />
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          id={id}
-          className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            "w-full justify-start px-3 font-normal",
-            !label && "text-muted-foreground",
-          )}
-        >
-          <CalendarDaysIcon className="text-muted-foreground" />
-          <span className="flex-1 text-left">{label ?? "날짜를 골라 주세요"}</span>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-2">
-          <p className="px-2 pt-1 text-xs text-muted-foreground">
-            {pickingEnd ? "오는 날을 눌러 주세요 · 당일치기면 그대로 두세요" : "가는 날을 눌러 주세요"}
-          </p>
-          <Calendar
-            mode="range"
-            locale={ko}
-            selected={range}
-            onSelect={(next) => {
-              setRange(next);
-              // 오는 날까지 고르면 달력을 닫는다 (같은 날을 두 번 누르면 당일치기)
-              if (next?.from && next?.to && next.from.getTime() !== next.to.getTime()) setOpen(false);
-            }}
-            defaultMonth={range?.from}
-            numberOfMonths={1}
-            className="[--cell-size:--spacing(10)]"
-          />
+      <button
+        type="button"
+        id={id}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          buttonVariants({ variant: "outline", size: "lg" }),
+          "w-full justify-start px-3 font-normal",
+          !label && "text-muted-foreground",
+        )}
+      >
+        <CalendarDaysIcon className="text-muted-foreground" />
+        <span className="flex-1 text-left">{label ?? "날짜를 골라 주세요"}</span>
+        <ChevronDownIcon className={cn("text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+
+      <CalendarPanel open={open}>
+        <p className="self-start px-2 pt-1 text-xs text-muted-foreground">
+          {pickingEnd ? "오는 날을 눌러 주세요 · 당일치기면 그대로 두세요" : "가는 날을 눌러 주세요"}
+        </p>
+        <Calendar
+          mode="range"
+          locale={ko}
+          selected={range}
+          onSelect={(next) => {
+            setRange(next);
+            // 오는 날까지 고르면 달력을 접는다 (같은 날을 두 번 누르면 당일치기)
+            if (next?.from && next?.to && next.from.getTime() !== next.to.getTime()) setOpen(false);
+          }}
+          defaultMonth={range?.from}
+          numberOfMonths={1}
+          className={calendarSizeClass}
+        />
+        <div className="flex w-full justify-between px-1">
           {range?.from ? (
             <button
               type="button"
               onClick={() => setRange(undefined)}
-              className="inline-flex items-center gap-1 self-end px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1 px-1 py-1 text-xs text-muted-foreground hover:text-foreground"
             >
               <XIcon className="size-3" /> 날짜 지우기
             </button>
-          ) : null}
-        </PopoverContent>
-      </Popover>
-    </>
+          ) : (
+            <span />
+          )}
+          <button type="button" onClick={() => setOpen(false)} className="px-1 py-1 text-xs font-semibold text-primary">
+            닫기
+          </button>
+        </div>
+      </CalendarPanel>
+    </div>
   );
 }

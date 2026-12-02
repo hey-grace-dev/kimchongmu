@@ -58,12 +58,12 @@ export function NewTripForm() {
     <form onSubmit={onSubmit} className="mt-6 flex flex-1 flex-col gap-5">
       <div className="flex flex-col gap-2">
         <Label htmlFor="title">여행 이름</Label>
-        <Input id="title" name="title" required maxLength={100} placeholder="예) 홍콩 4인 여행" />
+        <Input id="title" name="title" required maxLength={100} placeholder="예) 친구들과 여름휴가" />
       </div>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="city">도시</Label>
-        <Input id="city" name="city" maxLength={100} placeholder="예) 홍콩" />
+        <Input id="city" name="city" maxLength={100} placeholder="어디로 가나요?" />
       </div>
 
       {/* 기간은 달력에서 범위로 고른다. 날짜를 두 칸에 따로 넣으면 순서가 뒤바뀔 수 있는데, 범위 선택은 그럴 일이 없다 */}

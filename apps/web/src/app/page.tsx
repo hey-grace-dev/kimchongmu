@@ -46,7 +46,8 @@ export default function Home() {
         <Link href="/trips/new" className={buttonVariants({ size: "lg", className: "w-full" })}>
           <PlusIcon /> 새 여행 만들기
         </Link>
-        <ApiStatus />
+        {/* 웹과 API가 연결됐는지 보는 개발용 배지. 배포된 사이트(production)에서는 보이지 않는다 */}
+        {process.env.NODE_ENV !== "production" ? <ApiStatus /> : null}
       </div>
     </main>
   );
