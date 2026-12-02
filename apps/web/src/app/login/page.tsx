@@ -54,6 +54,13 @@ async function LoginActions({ searchParams }: { searchParams: SearchParams }) {
       ) : null}
       <div className="mt-auto pt-10">
         <KakaoLoginButton next={nextPath} />
+        <p className="mt-3 text-center text-xs text-muted-foreground">
+          로그인하면{" "}
+          <Link href="/privacy" className="underline">
+            개인정보 처리방침
+          </Link>
+          에 동의하는 것으로 봐요.
+        </p>
       </div>
     </>
   );

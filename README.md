@@ -64,6 +64,7 @@ pnpm dev
 | api | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `.env.local` (없으면 알림이 꺼짐) | `node scripts/vapid-keys.mjs`로 한 번 만들어 넣기 |
 | api | `CRON_TOKEN` | `.env.local` | 임의 문자열. GitHub 저장소 Secrets의 `CRON_TOKEN`과 같은 값 |
 | web | `API_ORIGIN` | `http://localhost:8080` | Render 주소 |
+| web | `NEXT_PUBLIC_CONTACT_EMAIL` | 없음 | 개인정보 처리방침(`/privacy`)에 보일 문의 이메일 |
 | web | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Vercel 주소 (카톡 미리보기 이미지 주소에 쓰임) |
 
 운영에서 `SECURE_COOKIE=true`인데 `JWT_SECRET`이 로컬 기본값이면 API 서버가 켜지지 않는다(로그인 토큰 위조 방지).

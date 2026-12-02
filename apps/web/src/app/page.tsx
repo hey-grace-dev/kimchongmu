@@ -48,6 +48,9 @@ export default function Home() {
         </Link>
         {/* 웹과 API가 연결됐는지 보는 개발용 배지. 배포된 사이트(production)에서는 보이지 않는다 */}
         {process.env.NODE_ENV !== "production" ? <ApiStatus /> : null}
+        <Link href="/privacy" className="text-xs text-muted-foreground underline">
+          개인정보 처리방침
+        </Link>
       </div>
     </main>
   );
