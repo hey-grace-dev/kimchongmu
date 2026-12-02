@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon, SunIcon, WalletIcon } from "lucide-react";
 import { ApiError } from "@/lib/api";
+import { useBookings } from "@/lib/bookingQueries";
+import { saveTripForOffline } from "@/lib/offline";
 import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
 import { cn } from "@/lib/utils";
@@ -38,6 +40,7 @@ export function TripShell({ params, children }: { params: Promise<{ id: string }
   return (
     <TripProvider value={trip}>
       <TripRealtime tripId={trip.id} />
+      <TripOfflineSave tripId={trip.id} />
       {children}
       <TripTabs tripId={trip.id} />
     </TripProvider>
@@ -47,6 +50,22 @@ export function TripShell({ params, children }: { params: Promise<{ id: string }
 /** 멤버로 확인된 뒤에만 구독한다 (멤버가 아니면 서버가 404로 거절하고 재연결만 반복하게 된다) */
 function TripRealtime({ tripId }: { tripId: number }) {
   useTripEvents(tripId);
+  return null;
+}
+
+/**
+ * 여행을 열면 뒤에서 조용히 휴대폰에 저장해 둔다(화면·데이터·바우처).
+ * 바우처 목록을 알아야 해서 예약 목록을 불러온 뒤에 한다. 바우처가 새로 올라오면 다시 저장한다.
+ */
+function TripOfflineSave({ tripId }: { tripId: number }) {
+  const { data: bookings } = useBookings(tripId);
+  const voucherKey = bookings?.flatMap((b) => b.attachments.map((a) => a.url)).join("\n");
+  useEffect(() => {
+    if (voucherKey === undefined) return;
+    // 화면이 다 그려진 뒤, 사용자의 다른 요청과 겹치지 않게 조금 늦게
+    const t = setTimeout(() => void saveTripForOffline(tripId, voucherKey ? voucherKey.split("\n") : []), 2000);
+    return () => clearTimeout(t);
+  }, [tripId, voucherKey]);
   return null;
 }
 

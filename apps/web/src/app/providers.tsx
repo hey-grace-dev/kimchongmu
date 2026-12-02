@@ -12,8 +12,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          // 실패하면 한 번만 다시 시도한다 (기본 3번은 화면에 오류가 늦게 뜬다)
-          queries: { retry: 1 },
+          queries: {
+            // 실패하면 한 번만 다시 시도한다 (기본 3번은 화면에 오류가 늦게 뜬다)
+            retry: 1,
+            // 연결이 없어도 일단 요청한다. 기본값("online")은 오프라인이면 요청 자체를 멈추는데,
+            // 그러면 서비스 워커가 저장해 둔 데이터를 돌려줄 기회가 없다.
+            networkMode: "offlineFirst",
+          },
         },
       }),
   );

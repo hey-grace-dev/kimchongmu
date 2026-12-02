@@ -10,6 +10,11 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#059669",
-    icons: [{ src: "/favicon.ico", sizes: "any", type: "image/x-icon" }],
+    // app/icon.tsx가 그리는 아이콘 (홈 화면에 추가할 때 쓰인다)
+    icons: [
+      { src: "/icon/192", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon/512", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon/maskable", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   };
 }

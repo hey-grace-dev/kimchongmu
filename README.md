@@ -60,6 +60,7 @@ pnpm dev
 | api | `KAKAO_CLIENT_ID` / `KAKAO_CLIENT_SECRET` | `.env.local` | 카카오 앱 키 |
 | api | `GOOGLE_PLACES_API_KEY` | `.env.local` (없으면 검색·추천이 꺼지고 직접 입력) | Google Cloud의 Places API (New) 키 |
 | api | `KAKAO_REDIRECT_URI` | `http://localhost:3000/api/auth/kakao/callback` | `https://<Vercel 주소>/api/auth/kakao/callback` |
+| api | `TEST_LOGIN` | `false` | 쓰지 않음. 로컬·자동 테스트에서만 `true` (카카오 없이 `/api/auth/test-login?name=이름`으로 로그인). 운영 설정과 함께 켜면 서버가 시작하지 않음 |
 | web | `API_ORIGIN` | `http://localhost:8080` | Render 주소 |
 | web | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Vercel 주소 (카톡 미리보기 이미지 주소에 쓰임) |
 
@@ -225,6 +226,16 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 - **추천**: 목적지 근처 "가볼 만한 곳"을 보여주고 "+ 후보로"로 바로 올린다.
 - **지도**: MapLibre + OpenFreeMap (키·사용량 제한 없음, 전 세계). 지도를 펼칠 때만 불러온다.
 - **통화**: 브라우저가 아는 모든 통화(약 160개)를 "자주 쓰는 통화"와 "모든 통화"로 나눠 보여준다.
+
+## 오프라인 (인터넷 없이 열기)
+
+해외에서 데이터가 끊겨도 당일 모드·바우처가 열리게 서비스 워커(`apps/web/public/sw.js`)를 쓴다. 배포(프로덕션)에서만 켜진다.
+
+- 여행을 열면 뒤에서 다섯 탭 화면 + 데이터 + 바우처 파일을 휴대폰에 저장한다. 당일 모드에 "인터넷 없이도 열려요 · 저장 시각"이 보인다.
+- 화면·데이터는 네트워크 우선: 연결되면 늘 새로 받고, 연결이 없거나 4초 넘게 응답이 없으면 저장본을 보여준다.
+- 연결이 끊기면 위쪽에 안내 띠가 뜬다. 저장 안 된 화면은 "연결 없음" 안내 화면.
+- 로그아웃하거나 로그인이 풀리면(401) 저장한 화면·데이터를 지운다.
+- 확인: `pnpm build && pnpm start` 후 여행을 열고, 서버를 끄고(또는 비행기 모드) 당일 모드를 연다.
 
 ## 디자인 토큰
 
