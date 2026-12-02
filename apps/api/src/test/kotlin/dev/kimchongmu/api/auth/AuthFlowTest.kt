@@ -151,4 +151,9 @@ class AuthFlowTest(
         assertEquals("/", AuthController.safeNextPath("/\\evil.com"))
         assertEquals("/", AuthController.safeNextPath(null))
     }
+
+    @Test
+    fun `테스트 전용 로그인은 기본으로 꺼져 있다(주소가 없다)`() {
+        mockMvc.post("/api/auth/test-login?name=총무").andExpect { status { isNotFound() } }
+    }
 }

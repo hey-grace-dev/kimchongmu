@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CarTaxiFrontIcon, ClockIcon, FileTextIcon, MapIcon, XIcon } from "lucide-react";
+import { CarTaxiFrontIcon, CloudDownloadIcon, ClockIcon, FileTextIcon, MapIcon, XIcon } from "lucide-react";
 import { itemName, type ItineraryItem } from "@/lib/api";
 import { useBookings } from "@/lib/bookingQueries";
 import { bookingTypeOf, todayIso } from "@/lib/bookings";
 import { daysBetween, formatDay } from "@/lib/format";
 import { useItinerary } from "@/lib/itineraryQueries";
+import { useOfflineSavedAt } from "@/lib/offline";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -42,6 +43,7 @@ export function TodayView() {
   const { data: items } = useItinerary(trip.id);
   const { data: bookings } = useBookings(trip.id);
   const now = useNowHHMM();
+  const savedAt = useOfflineSavedAt(trip.id);
   const today = todayIso();
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const closest = days.includes(today) ? today : today < (days[0] ?? "") ? days[0] : days[days.length - 1];
@@ -75,6 +77,13 @@ export function TodayView() {
         {trip.title} · {day ? formatDay(day) : ""}
         {isToday ? ` · 지금 ${now}` : ""}
       </p>
+
+      {savedAt ? (
+        <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+          <CloudDownloadIcon className="size-3.5" />
+          인터넷 없이도 열려요 · {new Date(savedAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })} 저장
+        </p>
+      ) : null}
 
       {/* 날짜 고르기: 가로로 밀어서 */}
       <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="날짜">

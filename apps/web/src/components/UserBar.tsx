@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LogInIcon, LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
 import { fetchMe, logout, type Me } from "@/lib/api";
+import { forgetOfflineData } from "@/lib/offline";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -62,6 +63,7 @@ export function UserBar() {
         aria-label="로그아웃"
         onClick={async () => {
           await logout();
+          await forgetOfflineData(); // 휴대폰에 저장해 둔 여행 데이터도 지운다
           setState({ kind: "guest" });
           toast("로그아웃했어요");
         }}
