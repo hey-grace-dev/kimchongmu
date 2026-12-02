@@ -24,6 +24,8 @@ data class AddPlaceRequest(
     @field:Size(max = 2000)
     val mapUrl: String? = null,
     val category: String? = null,
+    @field:Size(max = 500)
+    val localAddress: String? = null,
 )
 
 data class VoterResponse(val id: Long, val nickname: String, val avatarUrl: String?)
@@ -32,6 +34,7 @@ data class PlaceResponse(
     val id: Long,
     val name: String,
     val address: String?,
+    val localAddress: String?,
     val mapUrl: String?,
     val category: String?,
     val status: String,
@@ -61,7 +64,7 @@ class PlaceController(private val service: PlaceService) {
     @PostMapping("/api/trips/{tripId}/places")
     @ResponseStatus(HttpStatus.CREATED)
     fun add(user: AuthUser, @PathVariable tripId: Long, @Valid @RequestBody req: AddPlaceRequest): PlaceResponse =
-        service.add(tripId, user.id, AddPlaceCommand(req.name, req.address, req.mapUrl, req.category)).toResponse(user.id)
+        service.add(tripId, user.id, AddPlaceCommand(req.name, req.address, req.mapUrl, req.category, req.localAddress)).toResponse(user.id)
 
     @PutMapping("/api/places/{id}/vote")
     fun vote(user: AuthUser, @PathVariable id: Long): PlaceResponse = service.vote(id, user.id, on = true).toResponse(user.id)
@@ -87,6 +90,7 @@ private fun PlaceRow.toResponse(me: Long) = PlaceResponse(
     id = place.id,
     name = place.name,
     address = place.address,
+    localAddress = place.localAddress,
     mapUrl = place.mapUrl,
     category = place.category,
     status = place.status,

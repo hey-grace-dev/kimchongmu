@@ -99,6 +99,8 @@ export type Place = {
   id: number;
   name: string;
   address: string | null;
+  /** 현지어 주소 (택시 기사에게 보여주기) */
+  localAddress: string | null;
   mapUrl: string | null;
   category: PlaceCategory | null;
   status: PlaceStatus;
@@ -110,7 +112,7 @@ export type Place = {
   createdAt: string;
 };
 
-export type AddPlaceInput = { name: string; address?: string; mapUrl?: string; category?: PlaceCategory };
+export type AddPlaceInput = { name: string; address?: string; localAddress?: string; mapUrl?: string; category?: PlaceCategory };
 
 export const fetchPlaces = (tripId: number) => apiFetch<Place[]>(`/api/trips/${tripId}/places`);
 
@@ -135,7 +137,7 @@ export async function deletePlace(placeId: number): Promise<void> {
 export const updateTripDates = (tripId: number, startDate: string, endDate: string) =>
   apiFetch<Trip>(`/api/trips/${tripId}/dates`, { method: "PUT", body: JSON.stringify({ startDate, endDate }) });
 
-export type ItineraryPlace = Pick<Place, "id" | "name" | "address" | "mapUrl" | "category">;
+export type ItineraryPlace = Pick<Place, "id" | "name" | "address" | "localAddress" | "mapUrl" | "category">;
 
 export type ItineraryItem = {
   id: number;

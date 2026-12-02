@@ -144,7 +144,13 @@ class PlaceFlowTest(
                 cookie(friend); contentType = MediaType.APPLICATION_JSON; content = body
             }.andExpect { status { isBadRequest() } }
         }
-        // https 지도 링크는 받는다
-        addPlace(tripId, friend, """{"name":"빅토리아 피크","mapUrl":"https://maps.google.com/?q=victoria+peak","category":"sight"}""")
+        // https 지도 링크는 받는다. 현지어 주소(택시 기사에게 보여줄 주소)도 저장된다
+        addPlace(
+            tripId, friend,
+            """{"name":"빅토리아 피크","mapUrl":"https://maps.google.com/?q=victoria+peak","category":"sight","localAddress":"香港山頂道128號"}""",
+        )
+        mockMvc.get("/api/trips/$tripId/places") { cookie(friend) }.andExpect {
+            jsonPath("$[0].localAddress") { value("香港山頂道128號") }
+        }
     }
 }

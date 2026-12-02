@@ -10,6 +10,8 @@ data class Place(
     val tripId: Long,
     val name: String,
     val address: String?,
+    /** 현지어 주소 (택시 기사에게 보여주기). 당일 모드에서 크게 보여준다 */
+    val localAddress: String?,
     val mapUrl: String?,
     val category: String?,
     val status: String,
@@ -32,6 +34,7 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
             tripId = rs.getLong("trip_id"),
             name = rs.getString("name"),
             address = rs.getString("address"),
+            localAddress = rs.getString("local_address"),
             mapUrl = rs.getString("map_url"),
             category = rs.getString("category"),
             status = rs.getString("status"),
@@ -40,11 +43,16 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
         )
     }
 
-    fun insert(tripId: Long, name: String, address: String?, mapUrl: String?, category: String?, addedBy: Long): Long =
+    fun insert(
+        tripId: Long, name: String, address: String?, localAddress: String?, mapUrl: String?, category: String?, addedBy: Long,
+    ): Long =
         jdbc.queryForObject(
-            "INSERT INTO places (trip_id, name, address, map_url, category, added_by) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+            """
+            INSERT INTO places (trip_id, name, address, local_address, map_url, category, added_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+            """.trimIndent(),
             Long::class.java,
-            tripId, name, address, mapUrl, category, addedBy,
+            tripId, name, address, localAddress, mapUrl, category, addedBy,
         )!!
 
     fun findById(id: Long): Place? =

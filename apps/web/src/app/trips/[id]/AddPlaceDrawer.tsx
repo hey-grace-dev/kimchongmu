@@ -41,6 +41,7 @@ export function AddPlaceDrawer({ tripId }: { tripId: number }) {
       const place = await add.mutateAsync({
         name: value("name") ?? "",
         address: value("address"),
+        localAddress: value("localAddress"),
         mapUrl: value("mapUrl"),
         category,
       });
@@ -94,6 +95,10 @@ export function AddPlaceDrawer({ tripId }: { tripId: number }) {
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-address">주소 (선택)</Label>
               <Input id="place-address" name="address" maxLength={500} placeholder="주소나 동네 이름" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="place-local-address">현지어 주소 (선택)</Label>
+              <Input id="place-local-address" name="localAddress" maxLength={500} placeholder="택시 기사에게 보여줄 현지 글자 주소" />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-map">지도 링크 (선택)</Label>
