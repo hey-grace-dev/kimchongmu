@@ -248,6 +248,64 @@ export async function deleteAttachment(attachmentId: number): Promise<void> {
   if (!res.ok) throw new ApiError(res.status, `DELETE /api/attachments/${attachmentId} failed: ${res.status}`);
 }
 
+export type Person = { id: number; nickname: string; avatarUrl: string | null };
+
+/** 금액은 모두 통화의 최소 단위 정수 (KRW 10000 → 10000, HKD 123.45 → 12345) */
+export type Expense = {
+  id: number;
+  title: string;
+  amount: number;
+  currency: string;
+  rateToBase: number;
+  /** 여행 기준 통화로 바꾼 금액(최소 단위) */
+  amountInBase: number;
+  payer: Person;
+  shares: { person: Person; amount: number }[];
+  canDelete: boolean;
+  spentAt: string;
+};
+
+export type CreateExpenseInput = {
+  title: string;
+  amount: number;
+  currency: string;
+  rateToBase: number;
+  payerId: number;
+  participantIds: number[];
+};
+
+/** 금액은 모두 기준 통화의 최소 단위. net: 받을 돈(+) / 낼 돈(-) */
+export type SettlementResult = {
+  baseCurrency: string;
+  totalSpent: number;
+  balances: { person: Person; paid: number; owed: number; net: number }[];
+  transfers: { from: Person; to: Person; amount: number }[];
+};
+
+export type ExchangeRate = { from: string; to: string; rate: number; date: string };
+
+export const fetchExpenses = (tripId: number) => apiFetch<Expense[]>(`/api/trips/${tripId}/expenses`);
+
+export const createExpense = (tripId: number, input: CreateExpenseInput) =>
+  apiFetch<Expense>(`/api/trips/${tripId}/expenses`, { method: "POST", body: JSON.stringify(input) });
+
+export async function deleteExpense(expenseId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/expenses/${expenseId}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/expenses/${expenseId} failed: ${res.status}`);
+}
+
+export const fetchSettlement = (tripId: number) => apiFetch<SettlementResult>(`/api/trips/${tripId}/settlement`);
+
+/** 지금 환율. 지원하지 않는 통화면 null (직접 입력) */
+export async function fetchExchangeRate(from: string, to: string): Promise<ExchangeRate | null> {
+  try {
+    return await apiFetch<ExchangeRate>(`/api/exchange-rates?from=${from}&to=${to}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
 /** 초대 미리보기 (로그인 불필요). 서버 컴포넌트와 OG 이미지에서도 쓴다. 없는 코드면 null */
 export async function fetchInvitePreview(code: string): Promise<InvitePreview | null> {
   try {

@@ -18,6 +18,8 @@ data class TripEvent(val tripId: Long, val type: String, val data: Map<String, A
         const val BOOKING_CREATED = "booking.created"
         const val BOOKING_UPDATED = "booking.updated" // 내용 고치기, 완료·되돌리기
         const val BOOKING_DELETED = "booking.deleted"
+        const val EXPENSE_CREATED = "expense.created" // 지출이 바뀌면 정산 결과도 바뀐다
+        const val EXPENSE_DELETED = "expense.deleted"
 
         fun place(type: String, tripId: Long, placeId: Long) = TripEvent(tripId, type, mapOf("placeId" to placeId))
         fun itinerary(type: String, tripId: Long, itemId: Long) = TripEvent(tripId, type, mapOf("itemId" to itemId))
