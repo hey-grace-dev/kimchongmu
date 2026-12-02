@@ -89,11 +89,11 @@ export function AddPlaceDrawer({ tripId }: { tripId: number }) {
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-name">이름</Label>
-              <Input id="place-name" name="name" required maxLength={200} placeholder="예) 침사추이 딤섬집" />
+              <Input id="place-name" name="name" required maxLength={200} placeholder="가고 싶은 식당·카페·장소 이름" />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-address">주소 (선택)</Label>
-              <Input id="place-address" name="address" maxLength={500} placeholder="예) 18 Hanoi Rd, Tsim Sha Tsui" />
+              <Input id="place-address" name="address" maxLength={500} placeholder="주소나 동네 이름" />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-map">지도 링크 (선택)</Label>

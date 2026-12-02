@@ -7,7 +7,7 @@ import { ApiError, type Booking, type BookingType, type Member } from "@/lib/api
 import { useCreateBooking, useDeleteBooking, useUpdateBooking } from "@/lib/bookingQueries";
 import { bookingTypes } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
-import { DatePicker } from "@/components/DatePicker";
+import { useDatePicker } from "@/components/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -57,6 +57,7 @@ function BookingForm({
   const remove = useDeleteBooking(tripId);
   const [type, setType] = useState<BookingType>(booking?.type ?? "stay");
   const [dueDate, setDueDate] = useState<string | null>(booking?.dueDate ?? null);
+  const duePicker = useDatePicker(dueDate, setDueDate);
   const saving = create.isPending || update.isPending;
   const canDelete = booking !== null && (booking.createdByMe || isOrganizer);
 
@@ -133,7 +134,7 @@ function BookingForm({
             required
             maxLength={200}
             defaultValue={booking?.title}
-            placeholder="예) 숙소 예약, 디즈니랜드 티켓, 유심 사기"
+            placeholder="예) 숙소 예약, 입장권 사기, 환전"
           />
         </div>
 
@@ -156,9 +157,11 @@ function BookingForm({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="booking-due">마감일</Label>
-            <DatePicker id="booking-due" value={dueDate} onChange={setDueDate} placeholder="없음" />
+            {duePicker.trigger({ id: "booking-due", placeholder: "없음" })}
           </div>
         </div>
+        {/* 달력은 2열 칸 밖, 전체 너비로 펼친다 (좁은 칸에서 잘리지 않게) */}
+        {duePicker.panel}
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="booking-memo">메모 (선택)</Label>
