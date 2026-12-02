@@ -20,7 +20,13 @@ const val STATUS_DROPPED = "dropped"
 /** 화면에서 고를 수 있는 분류. DB에는 제약이 없어서 여기서 검사한다. */
 val PLACE_CATEGORIES = setOf("food", "cafe", "sight", "shopping", "activity", "etc")
 
-data class AddPlaceCommand(val name: String, val address: String?, val mapUrl: String?, val category: String?)
+data class AddPlaceCommand(
+    val name: String,
+    val address: String?,
+    val mapUrl: String?,
+    val category: String?,
+    val localAddress: String? = null,
+)
 
 /**
  * 후보·투표 규칙
@@ -54,6 +60,7 @@ class PlaceService(
             tripId = tripId,
             name = cmd.name.trim(),
             address = cmd.address?.trim()?.ifBlank { null },
+            localAddress = cmd.localAddress?.trim()?.ifBlank { null },
             mapUrl = cmd.mapUrl?.trim()?.ifBlank { null }?.also(::requireWebUrl),
             category = category,
             addedBy = userId,

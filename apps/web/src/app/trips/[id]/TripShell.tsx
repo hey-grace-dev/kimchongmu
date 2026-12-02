@@ -3,7 +3,7 @@
 import { use, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon, WalletIcon } from "lucide-react";
+import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon, SunIcon, WalletIcon } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
@@ -50,7 +50,7 @@ function TripRealtime({ tripId }: { tripId: number }) {
   return null;
 }
 
-/** 휴대폰에서 엄지가 닿는 아래쪽 탭. 정산 탭은 해당 기능을 만들 때 붙인다. */
+/** 휴대폰에서 엄지가 닿는 아래쪽 탭 */
 function TripTabs({ tripId }: { tripId: number }) {
   const pathname = usePathname();
   const tabs = [
@@ -58,6 +58,7 @@ function TripTabs({ tripId }: { tripId: number }) {
     { href: `/trips/${tripId}/itinerary`, label: "일정", icon: CalendarDaysIcon },
     { href: `/trips/${tripId}/bookings`, label: "예약·할 일", icon: ClipboardCheckIcon },
     { href: `/trips/${tripId}/settlement`, label: "정산", icon: WalletIcon },
+    { href: `/trips/${tripId}/today`, label: "당일", icon: SunIcon },
   ];
   return (
     <nav

@@ -7,7 +7,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** 일정에 들어간 장소의 요약 (장소 없이 직접 적은 일정이면 null) */
-data class ItineraryPlace(val id: Long, val name: String, val address: String?, val mapUrl: String?, val category: String?)
+data class ItineraryPlace(
+    val id: Long,
+    val name: String,
+    val address: String?,
+    val localAddress: String?,
+    val mapUrl: String?,
+    val category: String?,
+)
 
 data class ItineraryItem(
     val id: Long,
@@ -37,13 +44,16 @@ class ItineraryRepository(private val jdbc: JdbcTemplate) {
             title = rs.getString("title"),
             version = rs.getInt("version"),
             place = placeId?.let {
-                ItineraryPlace(it, rs.getString("p_name"), rs.getString("p_address"), rs.getString("p_map_url"), rs.getString("p_category"))
+                ItineraryPlace(
+                    it, rs.getString("p_name"), rs.getString("p_address"), rs.getString("p_local_address"),
+                    rs.getString("p_map_url"), rs.getString("p_category"),
+                )
             },
         )
     }
 
     private val select = """
-        SELECT i.*, p.name AS p_name, p.address AS p_address, p.map_url AS p_map_url, p.category AS p_category
+        SELECT i.*, p.name AS p_name, p.address AS p_address, p.local_address AS p_local_address, p.map_url AS p_map_url, p.category AS p_category
         FROM itinerary_items i LEFT JOIN places p ON p.id = i.place_id
     """.trimIndent()
 
