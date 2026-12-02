@@ -5,7 +5,7 @@ import { CheckIcon } from "lucide-react";
 import { toast } from "sonner";
 import { fetchExchangeRate, type ExchangeRate, type Member } from "@/lib/api";
 import { useCreateExpense } from "@/lib/expenseQueries";
-import { currencies, formatMoney, parseMoney } from "@/lib/money";
+import { currencies, currencyDigits, formatMoney, parseMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -76,8 +76,11 @@ function ExpenseForm({ tripId, baseCurrency, members, meId, onClose }: Omit<Prop
   const amount = parseMoney(amountText, currency);
   const rate = isBase ? 1 : Number(rateText);
   const rateValid = Number.isFinite(rate) && rate > 0;
+  // 최소 단위끼리 바꿀 때는 두 통화의 소수 자릿수 차이를 맞춘다 (KRW 0자리 → HKD 2자리면 ×100)
   const perPerson =
-    amount && rateValid && participants.size > 0 ? Math.round((amount * rate) / participants.size) : null;
+    amount && rateValid && participants.size > 0
+      ? Math.round((amount * rate * 10 ** (currencyDigits(baseCurrency) - currencyDigits(currency))) / participants.size)
+      : null;
 
   function toggle(id: number) {
     setParticipants((s) => {
