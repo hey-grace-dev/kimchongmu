@@ -7,9 +7,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { InviteShare } from "./InviteShare";
 import { PlacesSection } from "./PlacesSection";
+import { TripDashboard } from "./TripDashboard";
 import { useCurrentTrip } from "./TripContext";
 
-/** 여행 홈 탭: 여행 정보, 후보·투표, 멤버, 초대 */
+/** 여행 홈 탭: 여행 정보, 한눈에 보기(남은 일), 후보·투표, 멤버, 초대 */
 export function TripHome() {
   const trip = useCurrentTrip();
   const dates = formatDateRange(trip.startDate, trip.endDate);
@@ -31,6 +32,8 @@ export function TripHome() {
           </span>
         ) : null}
       </div>
+
+      <TripDashboard />
 
       <PlacesSection tripId={trip.id} isOrganizer={trip.myRole === "organizer"} />
 
