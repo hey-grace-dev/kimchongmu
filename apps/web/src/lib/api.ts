@@ -382,3 +382,30 @@ export function kakaoLoginUrl(next = "/"): string {
   // 서버에서 그려도 항상 웹 주소 기준 상대 경로. 로그인 쿠키가 웹 주소에 심어져야 하기 때문
   return `/api/auth/kakao/login?next=${encodeURIComponent(next)}`;
 }
+
+/** 준비물. personal=false면 공용(멤버 모두), true면 나만 보는 개인 준비물 */
+export type ChecklistItem = {
+  id: number;
+  title: string;
+  personal: boolean;
+  done: boolean;
+  /** 공용 준비물을 챙긴 사람 */
+  doneBy: string | null;
+  canDelete: boolean;
+};
+
+export const fetchChecklist = (tripId: number) => apiFetch<ChecklistItem[]>(`/api/trips/${tripId}/checklist`);
+
+export const addChecklistItem = (tripId: number, input: { title: string; personal: boolean }) =>
+  apiFetch<ChecklistItem>(`/api/trips/${tripId}/checklist`, { method: "POST", body: JSON.stringify(input) });
+
+export const addSuggestedChecklist = (tripId: number, personal: boolean) =>
+  apiFetch<ChecklistItem[]>(`/api/trips/${tripId}/checklist/suggested`, { method: "POST", body: JSON.stringify({ personal }) });
+
+export const setChecklistDone = (id: number, done: boolean) =>
+  apiFetch<ChecklistItem>(`/api/checklist/${id}/done`, { method: "PUT", body: JSON.stringify({ done }) });
+
+export async function deleteChecklistItem(id: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/checklist/${id}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/checklist/${id} failed: ${res.status}`);
+}

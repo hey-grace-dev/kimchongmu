@@ -12,13 +12,58 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentTrip } from "../TripContext";
 import { BookingDrawer, type DrawerTarget } from "./BookingDrawer";
+import { ChecklistView } from "./ChecklistView";
 
 /**
- * 예약·할 일 탭
+ * 예약·할 일 탭. 위쪽에서 "예약·할 일 / 준비물"을 고른다.
+ * 둘 다 "출발 전에 챙길 것"이라 탭을 하나 더 늘리지 않고 이 안에 함께 둔다(아래 탭이 5개로 이미 꽉 찼다).
+ */
+export function BookingsView() {
+  const trip = useCurrentTrip();
+  const [view, setView] = useState<"bookings" | "packing">("bookings");
+  return (
+    <>
+      <div role="tablist" aria-label="보기" className="mb-5 grid grid-cols-2 rounded-lg bg-muted p-1 text-sm">
+        {(
+          [
+            ["bookings", "예약·할 일"],
+            ["packing", "준비물"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={view === key}
+            onClick={() => setView(key)}
+            className={cn(
+              "rounded-md py-1.5 font-medium transition-colors",
+              view === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "bookings" ? (
+        <BookingsList />
+      ) : (
+        <>
+          <h1 className="text-2xl font-bold">준비물</h1>
+          <p className="mt-1 text-sm text-muted-foreground">빠뜨리기 쉬운 것들을 같이 챙겨요</p>
+          <ChecklistView tripId={trip.id} />
+        </>
+      )}
+    </>
+  );
+}
+
+/**
+ * 예약·할 일 목록
  * - 위: 진행 막대(몇 개 남았는지, 마감 지난 것이 몇 개인지) → 총무가 한눈에 보는 곳
  * - 내가 맡은 일 / 남은 일 / 완료 순서. 체크를 누르면 바로 완료, 카드를 누르면 고치기
  */
-export function BookingsView() {
+function BookingsList() {
   const trip = useCurrentTrip();
   const { data: bookings } = useBookings(trip.id);
   const setStatus = useSetBookingStatus(trip.id);

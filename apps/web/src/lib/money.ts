@@ -42,7 +42,7 @@ export function parseMoney(text: string, currency: string): number | null {
 }
 
 /** 한국 여행자가 자주 쓰는 통화 (위쪽에 따로 보여준다) */
-const POPULAR = ["KRW", "USD", "JPY", "EUR", "CNY", "HKD", "TWD", "THB", "VND", "SGD", "PHP", "MYR", "IDR", "AUD", "GBP", "CAD", "CHF", "NZD", "MOP", "MNT"];
+export const POPULAR_CURRENCIES = ["KRW", "USD", "JPY", "EUR", "CNY", "HKD", "TWD", "THB", "VND", "SGD", "PHP", "MYR", "IDR", "AUD", "GBP", "CAD", "CHF", "NZD", "MOP", "MNT"];
 
 export type CurrencyOption = { code: string; label: string };
 
@@ -58,16 +58,16 @@ function label(code: string, names: Intl.DisplayNames | null): string {
  */
 export function currencyOptions(): { popular: CurrencyOption[]; others: CurrencyOption[] } {
   let names: Intl.DisplayNames | null = null;
-  let all: string[] = POPULAR;
+  let all: string[] = POPULAR_CURRENCIES;
   try {
     names = new Intl.DisplayNames("ko", { type: "currency" });
     all = Intl.supportedValuesOf("currency");
   } catch {
     // 아주 오래된 브라우저면 자주 쓰는 통화만
   }
-  const popular = POPULAR.map((code) => ({ code, label: label(code, names) }));
+  const popular = POPULAR_CURRENCIES.map((code) => ({ code, label: label(code, names) }));
   const others = all
-    .filter((code) => !POPULAR.includes(code))
+    .filter((code) => !POPULAR_CURRENCIES.includes(code))
     .map((code) => ({ code, label: label(code, names) }))
     .sort((a, b) => a.label.localeCompare(b.label, "ko"));
   return { popular, others };
