@@ -44,6 +44,8 @@ data class ItineraryPlaceResponse(
     val localAddress: String?,
     val mapUrl: String?,
     val category: String?,
+    val lat: Double?,
+    val lng: Double?,
 )
 
 data class ItineraryItemResponse(
@@ -105,5 +107,5 @@ private fun ItineraryItem.toResponse() = ItineraryItemResponse(
     memo = memo,
     title = title,
     version = version,
-    place = place?.let { ItineraryPlaceResponse(it.id, it.name, it.address, it.localAddress, it.mapUrl, it.category) },
+    place = place?.let { ItineraryPlaceResponse(it.id, it.name, it.address, it.localAddress, it.mapUrl, it.category, it.lat, it.lng) },
 )

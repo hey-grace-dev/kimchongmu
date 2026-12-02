@@ -14,6 +14,9 @@ data class ItineraryPlace(
     val localAddress: String?,
     val mapUrl: String?,
     val category: String?,
+    /** 좌표 (검색으로 올린 장소만 있다). 동선 지도에 핀·선을 그릴 때 쓴다 */
+    val lat: Double?,
+    val lng: Double?,
 )
 
 data class ItineraryItem(
@@ -47,13 +50,15 @@ class ItineraryRepository(private val jdbc: JdbcTemplate) {
                 ItineraryPlace(
                     it, rs.getString("p_name"), rs.getString("p_address"), rs.getString("p_local_address"),
                     rs.getString("p_map_url"), rs.getString("p_category"),
+                    rs.getObject("p_lat") as Double?, rs.getObject("p_lng") as Double?,
                 )
             },
         )
     }
 
     private val select = """
-        SELECT i.*, p.name AS p_name, p.address AS p_address, p.local_address AS p_local_address, p.map_url AS p_map_url, p.category AS p_category
+        SELECT i.*, p.name AS p_name, p.address AS p_address, p.local_address AS p_local_address, p.map_url AS p_map_url, p.category AS p_category,
+               p.lat AS p_lat, p.lng AS p_lng
         FROM itinerary_items i LEFT JOIN places p ON p.id = i.place_id
     """.trimIndent()
 

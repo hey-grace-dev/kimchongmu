@@ -28,6 +28,7 @@ data class PlaceDetailResponse(
  * - GET /api/geo/status                          검색 기능이 켜져 있는지 (키가 없으면 false → 화면은 직접 입력만)
  * - GET /api/geo/autocomplete?q=&session=&kind=city|place&lat=&lng=   입력하는 동안 추천
  * - GET /api/geo/places/{placeId}?session=       고른 장소의 상세(주소·현지어 주소·좌표·나라 통화)
+ * - GET /api/geo/search?q=&lat=&lng=             지도에서 찾기: 검색어에 맞는 장소 여러 곳(지도에 핀으로)
  * - GET /api/trips/{tripId}/recommendations      목적지 근처 가볼 만한 곳
  * 모두 로그인한 사람만 쓸 수 있다(무료 한도를 남이 쓰지 못하게).
  */
@@ -51,6 +52,14 @@ class GeoController(private val geo: GeoService) {
     @GetMapping("/api/geo/places/{placeId}")
     fun detail(user: AuthUser, @PathVariable placeId: String, @RequestParam(required = false) session: String?): PlaceDetailResponse =
         geo.detail(placeId.take(300), session?.take(64)).toResponse()
+
+    @GetMapping("/api/geo/search")
+    fun search(
+        user: AuthUser,
+        @RequestParam q: String,
+        @RequestParam(required = false) lat: Double?,
+        @RequestParam(required = false) lng: Double?,
+    ): List<PlaceDetailResponse> = geo.search(q, lat, lng).map { it.toResponse() }
 
     @GetMapping("/api/trips/{tripId}/recommendations")
     fun recommendations(user: AuthUser, @PathVariable tripId: Long): List<PlaceDetailResponse> =

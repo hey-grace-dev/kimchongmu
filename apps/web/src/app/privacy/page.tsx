@@ -36,7 +36,8 @@ export default function PrivacyPage() {
           ]}
         />
         <p className="mt-2 text-muted-foreground">
-          전화번호, 이메일, 실명, 결제 정보는 받지 않습니다. 정산은 금액만 계산하고 실제 송금은 하지 않습니다.
+          전화번호, 이메일, 실명, 결제 정보는 받지 않습니다. 정산은 금액만 계산하고 실제 송금은 하지 않습니다. 지도의
+          &ldquo;내 위치&rdquo; 버튼을 누르면 위치를 이 기기 지도에만 표시하고 서버로 보내지 않습니다.
         </p>
       </Section>
 
