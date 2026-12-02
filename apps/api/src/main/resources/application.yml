@@ -13,6 +13,11 @@ spring:
       maximum-pool-size: ${DB_POOL_SIZE:5}
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # 바우처 파일: 서비스가 5MB 넘으면 알아듣기 쉬운 메시지로 거절하도록, 여기서는 조금 넉넉히 받는다
+      max-file-size: 6MB
+      max-request-size: 7MB
 
 server:
   port: ${PORT:8080}

@@ -3,10 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createBooking,
+  deleteAttachment,
   deleteBooking,
   fetchBookings,
   setBookingStatus,
   updateBooking,
+  uploadAttachment,
+  type Attachment,
   type Booking,
   type BookingInput,
   type BookingStatus,
@@ -83,6 +86,30 @@ export function useDeleteBooking(tripId: number) {
     mutationKey: key,
     mutationFn: (booking: Booking) => deleteBooking(booking.id),
     onSuccess: (_v, booking) => setList((list) => list.filter((b) => b.id !== booking.id)),
+    onSettled,
+  });
+}
+
+/** 바우처 올리기. 성공하면 그 예약의 바우처 목록에 붙인다 (서버 순서는 다시 불러올 때 맞춰진다) */
+export function useUploadAttachment(tripId: number) {
+  const { setList, key, onSettled } = useBookingMutationBase(tripId);
+  return useMutation({
+    mutationKey: key,
+    mutationFn: ({ bookingId, file }: { bookingId: number; file: File }) => uploadAttachment(bookingId, file),
+    onSuccess: (a, { bookingId }) =>
+      setList((list) =>
+        list.map((b) => (b.id === bookingId && !b.attachments.some((x) => x.id === a.id) ? { ...b, attachments: [...b.attachments, a] } : b)),
+      ),
+    onSettled,
+  });
+}
+
+export function useDeleteAttachment(tripId: number) {
+  const { setList, key, onSettled } = useBookingMutationBase(tripId);
+  return useMutation({
+    mutationKey: key,
+    mutationFn: (a: Attachment) => deleteAttachment(a.id),
+    onSuccess: (_v, a) => setList((list) => list.map((b) => ({ ...b, attachments: b.attachments.filter((x) => x.id !== a.id) }))),
     onSettled,
   });
 }

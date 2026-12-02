@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, type Booking, type BookingType, type Member } from "@/lib/api";
-import { useCreateBooking, useDeleteBooking, useUpdateBooking } from "@/lib/bookingQueries";
+import { useBookings, useCreateBooking, useDeleteBooking, useUpdateBooking } from "@/lib/bookingQueries";
 import { bookingTypes } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
 import { useDatePicker } from "@/components/DatePicker";
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
+import { Vouchers } from "./Vouchers";
 
 /** 서랍을 여는 이유: 새로 만들기 또는 기존 것 고치기 */
 export type DrawerTarget = { mode: "create" } | { mode: "edit"; booking: Booking };
@@ -55,6 +56,9 @@ function BookingForm({
   const create = useCreateBooking(tripId);
   const update = useUpdateBooking(tripId);
   const remove = useDeleteBooking(tripId);
+  // 바우처 목록은 서랍을 연 뒤에도 바뀐다(내가 올리거나, 친구가 올려 실시간으로 반영). 그래서 캐시의 최신 값을 쓴다
+  const { data: list } = useBookings(tripId);
+  const live = booking ? (list?.find((b) => b.id === booking.id) ?? booking) : null;
   const [type, setType] = useState<BookingType>(booking?.type ?? "stay");
   const [dueDate, setDueDate] = useState<string | null>(booking?.dueDate ?? null);
   const duePicker = useDatePicker(dueDate, setDueDate);
@@ -173,6 +177,12 @@ function BookingForm({
             placeholder="예약 번호, 링크, 주의할 점"
           />
         </div>
+
+        {live ? (
+          <Vouchers tripId={tripId} booking={live} isOrganizer={isOrganizer} />
+        ) : (
+          <p className="text-xs text-muted-foreground">추가한 뒤 다시 열면 바우처(예약 확인서·티켓 사진)를 올릴 수 있어요.</p>
+        )}
       </div>
 
       <DrawerFooter>

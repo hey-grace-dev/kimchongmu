@@ -1,5 +1,8 @@
 package dev.kimchongmu.api.booking
 
+import dev.kimchongmu.api.attachment.Attachment
+import dev.kimchongmu.api.attachment.AttachmentRepository
+import dev.kimchongmu.api.attachment.FileStorage
 import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
@@ -9,6 +12,9 @@ import dev.kimchongmu.api.trip.TripRepository
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+
+/** 예약 하나와 거기 붙은 바우처들 */
+data class BookingView(val booking: Booking, val attachments: List<Attachment>)
 
 const val BOOKING_TODO = "todo"
 const val BOOKING_DONE = "booked"
@@ -28,40 +34,44 @@ val BOOKING_TYPES = setOf("flight", "stay", "ticket", "etc")
 class BookingService(
     private val bookings: BookingRepository,
     private val trips: TripRepository,
+    private val attachments: AttachmentRepository,
+    private val storage: FileStorage,
     private val events: ApplicationEventPublisher,
 ) {
 
-    fun list(tripId: Long, userId: Long): List<Booking> {
+    /** 목록 + 바우처. 바우처는 여행 전체를 한 번에 읽어 예약별로 나눈다 (쿼리 2번, N+1 방지) */
+    fun list(tripId: Long, userId: Long): List<BookingView> {
         requireMember(tripId, userId)
-        return bookings.listForTrip(tripId)
+        val files = attachments.listForTrip(tripId)
+        return bookings.listForTrip(tripId).map { BookingView(it, files[it.id].orEmpty()) }
     }
 
     @Transactional
-    fun create(tripId: Long, userId: Long, fields: BookingFields): Booking {
+    fun create(tripId: Long, userId: Long, fields: BookingFields): BookingView {
         requireMember(tripId, userId)
         val id = bookings.insert(tripId, validate(tripId, fields), userId)
         events.publishEvent(TripEvent.booking(TripEvent.BOOKING_CREATED, tripId, id))
-        return bookings.findById(id)!!
+        return view(id)
     }
 
     @Transactional
-    fun update(bookingId: Long, userId: Long, fields: BookingFields): Booking {
+    fun update(bookingId: Long, userId: Long, fields: BookingFields): BookingView {
         val booking = findForMember(bookingId, userId)
         bookings.update(bookingId, validate(booking.tripId, fields))
         events.publishEvent(TripEvent.booking(TripEvent.BOOKING_UPDATED, booking.tripId, bookingId))
-        return bookings.findById(bookingId)!!
+        return view(bookingId)
     }
 
     /** 완료(booked)·되돌리기(todo). 같은 요청을 여러 번 보내도 결과가 같다 */
     @Transactional
-    fun setStatus(bookingId: Long, userId: Long, status: String): Booking {
+    fun setStatus(bookingId: Long, userId: Long, status: String): BookingView {
         if (status != BOOKING_TODO && status != BOOKING_DONE) throw BadRequestException("상태는 todo 또는 booked예요")
         val booking = findForMember(bookingId, userId)
         if (booking.status != status) {
             bookings.updateStatus(bookingId, status)
             events.publishEvent(TripEvent.booking(TripEvent.BOOKING_UPDATED, booking.tripId, bookingId))
         }
-        return bookings.findById(bookingId)!!
+        return view(bookingId)
     }
 
     @Transactional
@@ -69,6 +79,8 @@ class BookingService(
         val booking = findForMember(bookingId, userId)
         val isOrganizer = trips.roleOf(booking.tripId, userId) == ROLE_ORGANIZER
         if (booking.createdBy != userId && !isOrganizer) throw ForbiddenException("만든 사람이나 총무만 지울 수 있어요")
+        // attachments 행은 ON DELETE CASCADE로 지워지지만 파일 내용(stored_files)은 따로 지워야 남지 않는다
+        attachments.fileKeysForBooking(bookingId).forEach(storage::delete)
         bookings.delete(bookingId)
         events.publishEvent(TripEvent.booking(TripEvent.BOOKING_DELETED, booking.tripId, bookingId))
     }
@@ -83,6 +95,8 @@ class BookingService(
         }
         return f.copy(title = title, memo = f.memo?.trim()?.ifBlank { null })
     }
+
+    private fun view(bookingId: Long) = BookingView(bookings.findById(bookingId)!!, attachments.listForBooking(bookingId))
 
     private fun requireMember(tripId: Long, userId: Long) {
         trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
