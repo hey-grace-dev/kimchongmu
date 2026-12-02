@@ -15,8 +15,12 @@ data class TripEvent(val tripId: Long, val type: String, val data: Map<String, A
         const val ITINERARY_UPDATED = "itinerary.updated" // 시간·메모, 옮기기(다른 항목 순서도 바뀜)
         const val ITINERARY_DELETED = "itinerary.deleted"
         const val TRIP_UPDATED = "trip.updated" // 여행 날짜
+        const val BOOKING_CREATED = "booking.created"
+        const val BOOKING_UPDATED = "booking.updated" // 내용 고치기, 완료·되돌리기
+        const val BOOKING_DELETED = "booking.deleted"
 
         fun place(type: String, tripId: Long, placeId: Long) = TripEvent(tripId, type, mapOf("placeId" to placeId))
         fun itinerary(type: String, tripId: Long, itemId: Long) = TripEvent(tripId, type, mapOf("itemId" to itemId))
+        fun booking(type: String, tripId: Long, bookingId: Long) = TripEvent(tripId, type, mapOf("bookingId" to bookingId))
     }
 }

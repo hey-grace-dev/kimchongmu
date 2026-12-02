@@ -25,7 +25,10 @@ class TripEventsController(private val trips: TripRepository, private val hub: T
     fun events(user: AuthUser, @PathVariable tripId: Long): ResponseEntity<SseEmitter> {
         trips.roleOf(tripId, user.id) ?: throw NotFoundException("여행을 찾을 수 없어요")
         return ResponseEntity.ok()
-            .cacheControl(CacheControl.noStore())
+            // no-transform: 앞단(Next.js 프록시, CDN)이 이 응답을 gzip으로 압축하지 않게 한다.
+            // 압축기는 압축할 만큼 모일 때까지 이벤트를 붙잡아 두어, 브라우저에 실시간으로 오지 않는다.
+            // (브라우저는 항상 Accept-Encoding: gzip을 보내므로 curl로만 확인하면 놓치기 쉽다)
+            .cacheControl(CacheControl.noStore().noTransform())
             // nginx 같은 프록시가 응답을 모아 두었다 한꺼번에 보내지 않게 한다
             .header("X-Accel-Buffering", "no")
             .body(hub.subscribe(tripId))
