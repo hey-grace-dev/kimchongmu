@@ -61,6 +61,8 @@ pnpm dev
 | api | `GOOGLE_PLACES_API_KEY` | `.env.local` (없으면 검색·추천이 꺼지고 직접 입력) | Google Cloud의 Places API (New) 키 |
 | api | `KAKAO_REDIRECT_URI` | `http://localhost:3000/api/auth/kakao/callback` | `https://<Vercel 주소>/api/auth/kakao/callback` |
 | api | `TEST_LOGIN` | `false` | 쓰지 않음. 로컬·자동 테스트에서만 `true` (카카오 없이 `/api/auth/test-login?name=이름`으로 로그인). 운영 설정과 함께 켜면 서버가 시작하지 않음 |
+| api | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `.env.local` (없으면 알림이 꺼짐) | `node scripts/vapid-keys.mjs`로 한 번 만들어 넣기 |
+| api | `CRON_TOKEN` | `.env.local` | 임의 문자열. GitHub 저장소 Secrets의 `CRON_TOKEN`과 같은 값 |
 | web | `API_ORIGIN` | `http://localhost:8080` | Render 주소 |
 | web | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Vercel 주소 (카톡 미리보기 이미지 주소에 쓰임) |
 
@@ -236,6 +238,18 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 - 연결이 끊기면 위쪽에 안내 띠가 뜬다. 저장 안 된 화면은 "연결 없음" 안내 화면.
 - 로그아웃하거나 로그인이 풀리면(401) 저장한 화면·데이터를 지운다.
 - 확인: `pnpm build && pnpm start` 후 여행을 열고, 서버를 끄고(또는 비행기 모드) 당일 모드를 연다.
+
+## 알림 (웹 푸시)
+
+- **바로 가는 알림**: 누가 나에게 할 일을 맡기면 "○○님이 '호텔 예약'을 맡겼어요".
+- **아침 9시 알림**: 담당자에게 오늘·내일 마감이거나 마감 지난 할 일, 총무에게 출발 1주일 안인데 안 끝난 예약(예약 누락). 같은 날 두 번 돌아도 한 번만 간다.
+- 서버(Render 무료)는 쉬면 잠들어 타이머가 돌지 않으므로 GitHub Actions(`.github/workflows/daily-reminders.yml`)가 매일 아침 `POST /api/internal/daily-reminders`를 부른다(`X-Cron-Token` 필요, 틀리면 404).
+- 구독 주소는 브라우저 회사의 공식 푸시 서버(구글·애플·모질라·마이크로소프트)만 받는다. 아무 주소나 받으면 서버가 그 주소로 요청을 보내게 되어 악용될 수 있다(SSRF).
+- 아이폰은 Safari에서 "홈 화면에 추가"한 뒤 그 앱에서 켤 수 있다(iOS 16.4+). 화면이 안내한다.
+
+켜는 법 (한 번만)
+1. `node scripts/vapid-keys.mjs` → 나온 두 줄을 Render api 서비스 Environment에 넣는다.
+2. 임의 문자열 하나를 Render `CRON_TOKEN`과 GitHub 저장소 Secrets `CRON_TOKEN`에 같이 넣고, Secrets `API_URL`에 Render 주소를 넣는다.
 
 ## 디자인 토큰
 

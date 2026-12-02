@@ -6,6 +6,7 @@ import dev.kimchongmu.api.attachment.FileStorage
 import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
+import dev.kimchongmu.api.push.BookingAssigned
 import dev.kimchongmu.api.realtime.TripEvent
 import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
@@ -49,16 +50,20 @@ class BookingService(
     @Transactional
     fun create(tripId: Long, userId: Long, fields: BookingFields): BookingView {
         requireMember(tripId, userId)
-        val id = bookings.insert(tripId, validate(tripId, fields), userId)
+        val valid = validate(tripId, fields)
+        val id = bookings.insert(tripId, valid, userId)
         events.publishEvent(TripEvent.booking(TripEvent.BOOKING_CREATED, tripId, id))
+        announceAssignee(tripId, id, valid, before = null, actorId = userId)
         return view(id)
     }
 
     @Transactional
     fun update(bookingId: Long, userId: Long, fields: BookingFields): BookingView {
         val booking = findForMember(bookingId, userId)
-        bookings.update(bookingId, validate(booking.tripId, fields))
+        val valid = validate(booking.tripId, fields)
+        bookings.update(bookingId, valid)
         events.publishEvent(TripEvent.booking(TripEvent.BOOKING_UPDATED, booking.tripId, bookingId))
+        announceAssignee(booking.tripId, bookingId, valid, before = booking.assignee?.userId, actorId = userId)
         return view(bookingId)
     }
 
@@ -83,6 +88,13 @@ class BookingService(
         attachments.fileKeysForBooking(bookingId).forEach(storage::delete)
         bookings.delete(bookingId)
         events.publishEvent(TripEvent.booking(TripEvent.BOOKING_DELETED, booking.tripId, bookingId))
+    }
+
+    /** 담당자가 새로 정해졌고 본인이 아니면 그 사람에게 알림 (스스로 맡은 건 알릴 필요 없음) */
+    private fun announceAssignee(tripId: Long, bookingId: Long, f: BookingFields, before: Long?, actorId: Long) {
+        val assignee = f.assigneeId ?: return
+        if (assignee == before || assignee == actorId) return
+        events.publishEvent(BookingAssigned(tripId, bookingId, f.title, assignee, actorId))
     }
 
     /** 앞뒤 공백 정리, 분류·담당자 확인 */

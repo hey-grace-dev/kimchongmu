@@ -1,0 +1,33 @@
+# 아침 알림: 매일 한국 시간 오전 9시에 API 서버를 불러 "마감 다가온 할 일·예약 누락" 알림을 보내게 한다.
+# 서버(Render 무료)는 15분 쉬면 잠들어서 서버 안의 타이머가 돌지 않는다. 그래서 밖(GitHub)에서 깨운다.
+#
+# 필요한 저장소 Secrets (Settings → Secrets and variables → Actions)
+#   API_URL     예) https://kimchongmu-api.onrender.com
+#   CRON_TOKEN  Render 환경 변수 CRON_TOKEN과 같은 값
+# 둘 중 하나라도 없으면 아무것도 하지 않고 끝난다.
+name: daily-reminders
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # UTC 00:00 = 한국 09:00
+  workflow_dispatch: {} # Actions 탭에서 손으로 돌려 볼 수도 있게
+
+permissions: {}
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 아침 알림 보내기
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_TOKEN" ]; then
+            echo "API_URL 또는 CRON_TOKEN이 없어 건너뜀"
+            exit 0
+          fi
+          # 잠든 서버가 깨어나는 데 1분쯤 걸릴 수 있어 넉넉히 기다리고, 실패하면 몇 번 더 시도한다
+          curl --fail --silent --show-error --max-time 120 --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST -H "X-Cron-Token: $CRON_TOKEN" "$API_URL/api/internal/daily-reminders"

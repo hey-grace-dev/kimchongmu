@@ -190,3 +190,43 @@ async function warm({ pages = [], data = [] }) {
 
   return { ok: failed === 0, failed, savedAt: Date.now() };
 }
+
+/**
+ * 알림(웹 푸시)
+ * 서버가 보낸 알림은 휴대폰이 앱을 열지 않아도 이 워커가 받아서 띄운다.
+ * 내용: { title, body, url, tag } — tag가 같으면 새 알림이 예전 알림을 덮는다(같은 일로 알림이 쌓이지 않게).
+ */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data?.text() };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "김총무", {
+      body: data.body || "",
+      tag: data.tag,
+      icon: "/icon/192",
+      badge: "/icon/192",
+      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
+    }),
+  );
+});
+
+/** 알림을 누르면: 이미 열린 김총무 창이 있으면 그 창을 그 화면으로, 없으면 새로 연다 */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) {
+        await open.focus();
+        return open.navigate(url);
+      }
+      return self.clients.openWindow(url);
+    })(),
+  );
+});
