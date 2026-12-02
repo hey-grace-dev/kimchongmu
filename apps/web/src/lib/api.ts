@@ -171,6 +171,48 @@ export async function deleteItineraryItem(itemId: number): Promise<void> {
   if (!res.ok) throw new ApiError(res.status, `DELETE /api/itinerary/${itemId} failed: ${res.status}`);
 }
 
+export type BookingType = "flight" | "stay" | "ticket" | "etc";
+export type BookingStatus = "todo" | "booked";
+
+export type Booking = {
+  id: number;
+  title: string;
+  type: BookingType;
+  status: BookingStatus;
+  assignee: Voter | null;
+  assignedToMe: boolean;
+  createdByMe: boolean;
+  dueDate: string | null; // "2027-01-03"
+  memo: string | null;
+  createdAt: string;
+};
+
+/** 만들기·고치기에 함께 쓴다. 고칠 때도 모든 칸을 보낸다(null = 지우기) */
+export type BookingInput = {
+  title: string;
+  type: BookingType;
+  assigneeId: number | null;
+  dueDate: string | null;
+  memo: string | null;
+};
+
+export const fetchBookings = (tripId: number) => apiFetch<Booking[]>(`/api/trips/${tripId}/bookings`);
+
+export const createBooking = (tripId: number, input: BookingInput) =>
+  apiFetch<Booking>(`/api/trips/${tripId}/bookings`, { method: "POST", body: JSON.stringify(input) });
+
+export const updateBooking = (bookingId: number, input: BookingInput) =>
+  apiFetch<Booking>(`/api/bookings/${bookingId}`, { method: "PUT", body: JSON.stringify(input) });
+
+/** 완료(booked)·되돌리기(todo). 같은 요청을 여러 번 보내도 결과가 같다 */
+export const setBookingStatus = (bookingId: number, status: BookingStatus) =>
+  apiFetch<Booking>(`/api/bookings/${bookingId}/status`, { method: "PUT", body: JSON.stringify({ status }) });
+
+export async function deleteBooking(bookingId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/bookings/${bookingId} failed: ${res.status}`);
+}
+
 /** 초대 미리보기 (로그인 불필요). 서버 컴포넌트와 OG 이미지에서도 쓴다. 없는 코드면 null */
 export async function fetchInvitePreview(code: string): Promise<InvitePreview | null> {
   try {

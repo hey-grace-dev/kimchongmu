@@ -36,8 +36,10 @@ class AuthController(
     private val users: UserRepository,
     private val tokens: SessionTokens,
     private val authProps: AuthProperties,
-    @Value("\${app.web-base-url}") private val webBaseUrl: String,
+    @Value("\${app.web-base-url}") webBaseUrl: String,
 ) {
+    // 환경 변수에 "https://…vercel.app/"처럼 끝 슬래시가 붙어 있어도 "//login"이 되지 않게 뗀다
+    private val webBaseUrl = webBaseUrl.trimEnd('/')
     private val log = LoggerFactory.getLogger(javaClass)
     private val random = SecureRandom()
 

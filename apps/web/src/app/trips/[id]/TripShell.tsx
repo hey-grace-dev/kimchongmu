@@ -3,7 +3,7 @@
 import { use, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDaysIcon, HeartIcon, SearchXIcon } from "lucide-react";
+import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
@@ -22,12 +22,14 @@ export function TripShell({ params, children }: { params: Promise<{ id: string }
   const tripId = Number(id);
   const validId = Number.isSafeInteger(tripId) && tripId > 0;
   const router = useRouter();
+  const pathname = usePathname();
   const { data: trip, error } = useTrip(tripId, validId);
   const status = error instanceof ApiError ? error.status : null;
 
   useEffect(() => {
-    if (status === 401) router.replace(`/login?next=${encodeURIComponent(`/trips/${id}`)}`);
-  }, [status, id, router]);
+    // 보고 있던 탭(예: /trips/1/bookings)으로 돌아오게 지금 주소를 넘긴다
+    if (status === 401) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [status, pathname, router]);
 
   if (!validId || status === 404) return <TripMessage title="여행을 찾을 수 없어요" body="초대받은 여행이라면 받은 초대 링크로 다시 들어와 주세요." />;
   if (error && status !== 401) return <TripMessage title="여행을 불러오지 못했어요" body="잠시 후 다시 시도해 주세요." />;
@@ -48,12 +50,13 @@ function TripRealtime({ tripId }: { tripId: number }) {
   return null;
 }
 
-/** 휴대폰에서 엄지가 닿는 아래쪽 탭. 예약·정산 탭은 해당 기능을 만들 때 붙인다. */
+/** 휴대폰에서 엄지가 닿는 아래쪽 탭. 정산 탭은 해당 기능을 만들 때 붙인다. */
 function TripTabs({ tripId }: { tripId: number }) {
   const pathname = usePathname();
   const tabs = [
     { href: `/trips/${tripId}`, label: "후보·투표", icon: HeartIcon },
     { href: `/trips/${tripId}/itinerary`, label: "일정", icon: CalendarDaysIcon },
+    { href: `/trips/${tripId}/bookings`, label: "예약·할 일", icon: ClipboardCheckIcon },
   ];
   return (
     <nav

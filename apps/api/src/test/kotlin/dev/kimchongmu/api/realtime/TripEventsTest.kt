@@ -86,6 +86,9 @@ class TripEventsTest(
             status { isOk() }
             request { asyncStarted() }
             header { string("Content-Type", org.hamcrest.Matchers.startsWith(MediaType.TEXT_EVENT_STREAM_VALUE)) }
+            // 앞단 프록시가 gzip으로 압축하면서 이벤트를 붙잡지 않도록 (브라우저에 실시간으로 안 오는 문제)
+            header { string("Cache-Control", org.hamcrest.Matchers.containsString("no-transform")) }
+            header { string("X-Accel-Buffering", "no") }
         }.andReturn()
 
     /** 지금까지 받은 이벤트들 (이름, data). heartbeat 같은 주석 줄은 뺀다. */
