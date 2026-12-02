@@ -184,6 +184,20 @@ export type Booking = {
   createdByMe: boolean;
   dueDate: string | null; // "2027-01-03"
   memo: string | null;
+  /** 바우처(예약 확인서·티켓 사진 등) */
+  attachments: Attachment[];
+  createdAt: string;
+};
+
+export type Attachment = {
+  id: number;
+  fileName: string;
+  mime: string;
+  sizeBytes: number;
+  uploadedBy: string;
+  uploadedByMe: boolean;
+  /** 파일을 여는 주소. 웹 주소 기준 상대 경로라 로그인 쿠키가 그대로 붙는다 */
+  url: string;
   createdAt: string;
 };
 
@@ -211,6 +225,27 @@ export const setBookingStatus = (bookingId: number, status: BookingStatus) =>
 export async function deleteBooking(bookingId: number): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}`, { method: "DELETE", credentials: "include" });
   if (!res.ok) throw new ApiError(res.status, `DELETE /api/bookings/${bookingId} failed: ${res.status}`);
+}
+
+/**
+ * 바우처 올리기. 파일은 JSON이 아니라 multipart(FormData)로 보낸다.
+ * Content-Type은 직접 정하지 않는다: 브라우저가 경계 문자열(boundary)을 붙여 알아서 넣는다.
+ */
+export async function uploadAttachment(bookingId: number, file: File): Promise<Attachment> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${API_BASE_URL}/api/bookings/${bookingId}/attachments`, {
+    method: "POST",
+    credentials: "include",
+    body,
+  });
+  if (!res.ok) throw new ApiError(res.status, `POST /api/bookings/${bookingId}/attachments failed: ${res.status}`);
+  return (await res.json()) as Attachment;
+}
+
+export async function deleteAttachment(attachmentId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/attachments/${attachmentId}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/attachments/${attachmentId} failed: ${res.status}`);
 }
 
 /** 초대 미리보기 (로그인 불필요). 서버 컴포넌트와 OG 이미지에서도 쓴다. 없는 코드면 null */

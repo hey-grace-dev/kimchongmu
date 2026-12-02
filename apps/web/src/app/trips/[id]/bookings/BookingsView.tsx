@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, PaperclipIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Booking } from "@/lib/api";
 import { useBookings, useSetBookingStatus } from "@/lib/bookingQueries";
@@ -186,6 +186,12 @@ function BookingCard({
                 )}
               >
                 {due.text}
+              </span>
+            ) : null}
+            {booking.attachments.length > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-0.5" aria-label={`바우처 ${booking.attachments.length}개`}>
+                <PaperclipIcon className="size-3" />
+                {booking.attachments.length}
               </span>
             ) : null}
             {booking.memo ? <span className="truncate">{booking.memo}</span> : null}

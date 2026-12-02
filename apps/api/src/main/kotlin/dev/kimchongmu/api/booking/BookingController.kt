@@ -1,5 +1,7 @@
 package dev.kimchongmu.api.booking
 
+import dev.kimchongmu.api.attachment.AttachmentResponse
+import dev.kimchongmu.api.attachment.toResponse
 import dev.kimchongmu.api.auth.AuthUser
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
@@ -44,6 +46,8 @@ data class BookingResponse(
     val createdByMe: Boolean,
     val dueDate: LocalDate?,
     val memo: String?,
+    /** 바우처(예약 확인서·티켓 사진 등) */
+    val attachments: List<AttachmentResponse>,
     val createdAt: OffsetDateTime,
 )
 
@@ -81,7 +85,8 @@ class BookingController(private val service: BookingService) {
 
 private fun BookingRequest.toFields() = BookingFields(title, type, assigneeId, dueDate, memo)
 
-private fun Booking.toResponse(me: Long) = BookingResponse(
+private fun BookingView.toResponse(me: Long) = booking.run {
+    BookingResponse(
     id = id,
     title = title,
     type = type,
@@ -91,5 +96,7 @@ private fun Booking.toResponse(me: Long) = BookingResponse(
     createdByMe = createdBy == me,
     dueDate = dueDate,
     memo = memo,
+    attachments = this@toResponse.attachments.map { it.toResponse(me) },
     createdAt = createdAt,
-)
+    )
+}
