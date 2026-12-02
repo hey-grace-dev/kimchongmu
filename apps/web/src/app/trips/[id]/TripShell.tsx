@@ -3,7 +3,7 @@
 import { use, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon } from "lucide-react";
+import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon, WalletIcon } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
@@ -57,6 +57,7 @@ function TripTabs({ tripId }: { tripId: number }) {
     { href: `/trips/${tripId}`, label: "후보·투표", icon: HeartIcon },
     { href: `/trips/${tripId}/itinerary`, label: "일정", icon: CalendarDaysIcon },
     { href: `/trips/${tripId}/bookings`, label: "예약·할 일", icon: ClipboardCheckIcon },
+    { href: `/trips/${tripId}/settlement`, label: "정산", icon: WalletIcon },
   ];
   return (
     <nav

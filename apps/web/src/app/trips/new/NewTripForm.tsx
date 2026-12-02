@@ -10,18 +10,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { DateRangePicker } from "@/components/DateRangePicker";
-
-/** 자주 가는 곳의 통화만 골라 둠. 서버는 영문 3자리면 무엇이든 받는다. */
-const currencies = [
-  { code: "KRW", label: "원 (KRW)" },
-  { code: "JPY", label: "엔 (JPY)" },
-  { code: "HKD", label: "홍콩달러 (HKD)" },
-  { code: "TWD", label: "대만달러 (TWD)" },
-  { code: "THB", label: "바트 (THB)" },
-  { code: "VND", label: "동 (VND)" },
-  { code: "USD", label: "달러 (USD)" },
-  { code: "EUR", label: "유로 (EUR)" },
-];
+import { currencies } from "@/lib/money";
 
 export function NewTripForm() {
   const router = useRouter();
