@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, CalendarDaysIcon, MapPinIcon } from "lucide-react";
 import { formatDateRange } from "@/lib/format";
@@ -14,6 +15,11 @@ import { useCurrentTrip } from "./TripContext";
 export function TripHome() {
   const trip = useCurrentTrip();
   const dates = formatDateRange(trip.startDate, trip.endDate);
+  // 좌표 객체를 렌더마다 새로 만들면 지도가 매번 다시 그려지므로, 좌표가 바뀔 때만 만든다
+  const center = useMemo(
+    () => (trip.lat != null && trip.lng != null ? { lat: trip.lat, lng: trip.lng } : undefined),
+    [trip.lat, trip.lng],
+  );
   return (
     <>
       <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground">
@@ -35,7 +41,11 @@ export function TripHome() {
 
       <TripDashboard />
 
-      <PlacesSection tripId={trip.id} isOrganizer={trip.myRole === "organizer"} />
+      <PlacesSection
+        tripId={trip.id}
+        isOrganizer={trip.myRole === "organizer"}
+        center={center}
+      />
 
       <section className="mt-8">
         <h2 className="text-sm font-semibold text-muted-foreground">멤버 {trip.members.length}명</h2>

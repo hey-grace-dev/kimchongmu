@@ -1,0 +1,129 @@
+package dev.kimchongmu.api.geo
+
+import dev.kimchongmu.api.common.NotFoundException
+import dev.kimchongmu.api.trip.TripRepository
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+import org.springframework.web.bind.annotation.ResponseStatus
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.util.Currency
+import java.util.Locale
+
+@ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+class GeoDisabledException : RuntimeException("장소 검색이 꺼져 있어요 (GOOGLE_PLACES_API_KEY 없음)")
+
+/** 장소 상세 + 우리 앱에 맞게 바꾼 값들 */
+data class PlaceDetail(
+    val info: PlaceInfo,
+    /** 그 나라 글자로 쓴 주소 (택시 기사에게). 한국이거나 못 구하면 null */
+    val localAddress: String?,
+    /** 나라의 통화 (HK → HKD). 여행 만들 때 정산 기준 통화를 미리 골라 준다 */
+    val currency: String?,
+    /** 우리 분류(food, cafe, sight, shopping, activity, etc) */
+    val category: String,
+)
+
+/**
+ * 장소 검색·추천. 로그인한 사람만 쓴다(컨트롤러의 AuthUser).
+ * 같은 장소 상세·같은 도시 추천은 하루 동안 메모리에 저장해(캐시) Google에 다시 묻지 않는다.
+ * 무료 한도를 아끼고, 같은 여행 멤버들이 같은 추천을 볼 때 빠르다.
+ */
+@Service
+class GeoService(private val places: PlacesClient, private val trips: TripRepository) {
+
+    private val clock: Clock = Clock.systemUTC()
+    private val detailCache = TtlCache<String, PlaceDetail?>(Duration.ofDays(1), 1_000)
+    private val recommendCache = TtlCache<String, List<PlaceDetail>>(Duration.ofDays(1), 300)
+
+    val enabled: Boolean get() = places.enabled
+
+    fun autocomplete(input: String, sessionToken: String?, citiesOnly: Boolean, lat: Double?, lng: Double?): List<Suggestion> {
+        requireEnabled()
+        val q = input.trim()
+        if (q.length < 2) return emptyList() // 한 글자로는 너무 많이 나오고 요청만 늘어난다
+        return places.autocomplete(q.take(100), sessionToken, citiesOnly, lat, lng)
+    }
+
+    fun detail(placeId: String, sessionToken: String?): PlaceDetail {
+        requireEnabled()
+        return detailCache.getOrPut(placeId) { load(placeId, sessionToken) } ?: throw NotFoundException("장소를 찾을 수 없어요")
+    }
+
+    /** 여행 목적지 근처 추천 명소. 목적지(좌표나 도시 이름)가 없으면 빈 목록 */
+    fun recommendations(tripId: Long, userId: Long): List<PlaceDetail> {
+        trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        requireEnabled()
+        val trip = trips.findById(tripId)!!
+        val city = trip.city?.takeIf { it.isNotBlank() } ?: return emptyList()
+        val key = "$city|${trip.lat}|${trip.lng}"
+        return recommendCache.getOrPut(key) {
+            places.searchText("$city 가볼 만한 곳", trip.lat, trip.lng, 12).map { info ->
+                PlaceDetail(info, localAddress = null, currency = currencyOf(info.countryCode), category = categoryOf(info.primaryType))
+            }
+        }
+    }
+
+    private fun load(placeId: String, sessionToken: String?): PlaceDetail? {
+        val info = places.details(placeId, sessionToken, "ko") ?: return null
+        val language = localLanguage(info.countryCode)
+        // 현지어 주소는 같은 장소를 그 나라 말로 한 번 더 조회한다 (세션 밖이라 별도 요청: 주소만 받는 가벼운 등급)
+        val local = language?.let { runCatching { places.details(placeId, null, it)?.address }.getOrNull() }
+        return PlaceDetail(info, local?.takeIf { it != info.address }, currencyOf(info.countryCode), categoryOf(info.primaryType))
+    }
+
+    private fun requireEnabled() {
+        if (!places.enabled) throw GeoDisabledException()
+    }
+
+    companion object {
+        /** 나라 코드 → 그 나라 통화. 자바 표준 라이브러리가 나라별 통화를 안다 */
+        fun currencyOf(countryCode: String?): String? =
+            countryCode?.let { runCatching { Currency.getInstance(Locale.of("", it)).currencyCode }.getOrNull() }
+
+        /** 택시 기사에게 보여줄 주소의 언어. 한국이면 필요 없다 */
+        private val LANGUAGES = mapOf(
+            "HK" to "zh-HK", "MO" to "zh-HK", "TW" to "zh-TW", "CN" to "zh-CN", "JP" to "ja", "TH" to "th",
+            "VN" to "vi", "ID" to "id", "MY" to "ms", "PH" to "en", "SG" to "en", "FR" to "fr", "DE" to "de",
+            "IT" to "it", "ES" to "es", "PT" to "pt", "RU" to "ru", "TR" to "tr", "MN" to "mn", "KH" to "km",
+            "LA" to "lo", "MM" to "my", "AE" to "ar", "GR" to "el", "CZ" to "cs", "NL" to "nl",
+        )
+
+        fun localLanguage(countryCode: String?): String? =
+            if (countryCode == null || countryCode == "KR") null else LANGUAGES[countryCode] ?: "en"
+
+        /** Google 장소 종류 → 우리 분류 */
+        fun categoryOf(primaryType: String?): String = when {
+            primaryType == null -> "etc"
+            primaryType == "cafe" || primaryType.contains("coffee") || primaryType == "bakery" || primaryType.contains("dessert") -> "cafe"
+            primaryType.contains("restaurant") || primaryType in setOf("food_court", "bar", "meal_takeaway", "pub") -> "food"
+            primaryType.contains("store") || primaryType.contains("mall") || primaryType == "market" -> "shopping"
+            primaryType in setOf("amusement_park", "aquarium", "zoo", "spa", "water_park", "bowling_alley", "ski_resort") -> "activity"
+            primaryType.contains("attraction") || primaryType.contains("museum") || primaryType.contains("park") ||
+                primaryType.contains("landmark") || primaryType in setOf("church", "hindu_temple", "place_of_worship", "observation_deck", "historical_place") -> "sight"
+            else -> "etc"
+        }
+    }
+
+    /** 아주 작은 만료 캐시. 오래된 것부터 지워 크기를 넘지 않게 한다 (서버 한 대라 메모리로 충분) */
+    private inner class TtlCache<K, V>(private val ttl: Duration, private val maxSize: Int) {
+        private val map = object : LinkedHashMap<K, Pair<Instant, V>>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, Pair<Instant, V>>?) = size > maxSize
+        }
+
+        /**
+         * 캐시에 있으면 그대로, 없으면 load()로 불러와 넣는다.
+         * Google을 부르는 동안에는 잠그지 않는다(동시에 여러 사람이 검색해도 줄 서지 않게).
+         * 같은 키를 동시에 두 번 불러올 수는 있지만, 결과가 같아서 문제없다.
+         */
+        fun getOrPut(key: K, load: () -> V): V {
+            synchronized(map) {
+                map[key]?.let { (at, v) -> if (Duration.between(at, clock.instant()) < ttl) return v }
+            }
+            val value = load()
+            synchronized(map) { map[key] = clock.instant() to value }
+            return value
+        }
+    }
+}

@@ -5,7 +5,8 @@ import { CheckIcon } from "lucide-react";
 import { toast } from "sonner";
 import { fetchExchangeRate, type ExchangeRate, type Member } from "@/lib/api";
 import { useCreateExpense } from "@/lib/expenseQueries";
-import { currencies, currencyDigits, formatMoney, parseMoney } from "@/lib/money";
+import { currencyDigits, formatMoney, parseMoney } from "@/lib/money";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,8 @@ import { Spinner } from "@/components/ui/spinner";
 type Props = {
   tripId: number;
   baseCurrency: string;
+  /** 목적지 나라 통화. 처음 기록할 때 기본으로 고른다 */
+  localCurrency: string | null;
   members: Member[];
   meId: number | undefined;
   open: boolean;
@@ -44,9 +47,9 @@ export function AddExpenseDrawer({ open, onClose, ...rest }: Props) {
   );
 }
 
-function ExpenseForm({ tripId, baseCurrency, members, meId, onClose }: Omit<Props, "open">) {
+function ExpenseForm({ tripId, baseCurrency, localCurrency, members, meId, onClose }: Omit<Props, "open">) {
   const create = useCreateExpense(tripId);
-  const [currency, setCurrency] = useState(() => readLastCurrency(tripId) ?? baseCurrency);
+  const [currency, setCurrency] = useState(() => readLastCurrency(tripId) ?? localCurrency ?? baseCurrency);
   const [amountText, setAmountText] = useState("");
   const [rateText, setRateText] = useState("1");
   const [rateInfo, setRateInfo] = useState<ExchangeRate | null | "loading">(null);
@@ -139,13 +142,7 @@ function ExpenseForm({ tripId, baseCurrency, members, meId, onClose }: Omit<Prop
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="expense-currency">통화</Label>
-            <NativeSelect id="expense-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full">
-              {currencies.map((c) => (
-                <NativeSelectOption key={c.code} value={c.code}>
-                  {c.code}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            <CurrencySelect id="expense-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full" />
           </div>
         </div>
 

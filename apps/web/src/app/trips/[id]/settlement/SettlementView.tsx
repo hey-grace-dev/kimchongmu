@@ -134,6 +134,7 @@ export function SettlementView() {
       <AddExpenseDrawer
         tripId={trip.id}
         baseCurrency={trip.baseCurrency}
+        localCurrency={trip.localCurrency}
         members={trip.members}
         meId={me?.id}
         open={adding}

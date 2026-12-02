@@ -1,0 +1,144 @@
+package dev.kimchongmu.api.geo
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import dev.kimchongmu.api.auth.SESSION_COOKIE
+import dev.kimchongmu.api.auth.SessionTokens
+import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.user.UserRepository
+import jakarta.servlet.http.Cookie
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.junit.jupiter.Container
+import org.testcontainers.junit.jupiter.Testcontainers
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+/** 장소 검색·추천을 가짜 Google로 검증한다 (진짜 Google을 부르지 않는다). */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers
+class GeoFlowTest(
+    @Autowired private val mockMvc: MockMvc,
+    @Autowired private val users: UserRepository,
+    @Autowired private val tokens: SessionTokens,
+    @Autowired private val json: ObjectMapper,
+    @Autowired private val trips: TripRepository,
+) {
+    companion object {
+        @Container
+        @ServiceConnection
+        @JvmStatic
+        val postgres = PostgreSQLContainer("postgres:16-alpine")
+
+        val detailCalls = AtomicInteger()
+        val HK = PlaceInfo("hk-dimsum", "딤섬집", "홍콩 침사추이 하노이 로드 18", 22.29, 114.17, "HK", "https://maps.google.com/?cid=1", "chinese_restaurant")
+    }
+
+    @TestConfiguration
+    class FakeGoogle {
+        @Bean
+        @Primary
+        fun fakePlaces() = object : PlacesClient {
+            override val enabled = true
+            override fun autocomplete(input: String, sessionToken: String?, citiesOnly: Boolean, biasLat: Double?, biasLng: Double?) =
+                if (citiesOnly) listOf(Suggestion("hk-city", "홍콩", null)) else listOf(Suggestion("hk-dimsum", "딤섬집", "침사추이"))
+
+            override fun details(placeId: String, sessionToken: String?, languageCode: String): PlaceInfo? {
+                detailCalls.incrementAndGet()
+                if (placeId != HK.placeId) return null
+                return if (languageCode == "zh-HK") HK.copy(address = "香港九龍尖沙咀河內道18號") else HK
+            }
+
+            override fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int) =
+                listOf(PlaceInfo("peak", "빅토리아 피크", "홍콩", 22.27, 114.15, "HK", null, "tourist_attraction"))
+        }
+    }
+
+    private fun login(): Cookie {
+        val user = users.upsertByKakaoId("k-${UUID.randomUUID()}", "총무", null)
+        return Cookie(SESSION_COOKIE, tokens.issue(user.id))
+    }
+
+    @Test
+    fun `장소 상세는 나라 통화·현지어 주소·분류를 채우고, 같은 장소는 한 번만 Google에 묻는다`() {
+        val me = login()
+        mockMvc.get("/api/geo/status") { cookie(me) }.andExpect { jsonPath("$.enabled") { value(true) } }
+        mockMvc.get("/api/geo/autocomplete?q=딤섬&session=s1") { cookie(me) }.andExpect {
+            jsonPath("$[0].placeId") { value("hk-dimsum") }
+            jsonPath("$[0].secondary") { value("침사추이") }
+        }
+        mockMvc.get("/api/geo/autocomplete?q=딤") { cookie(me) }.andExpect { jsonPath("$.length()") { value(0) } } // 한 글자는 묻지 않음
+
+        val before = detailCalls.get()
+        repeat(2) {
+            mockMvc.get("/api/geo/places/hk-dimsum?session=s1") { cookie(me) }.andExpect {
+                status { isOk() }
+                jsonPath("$.currency") { value("HKD") }
+                jsonPath("$.countryCode") { value("HK") }
+                jsonPath("$.localAddress") { value("香港九龍尖沙咀河內道18號") }
+                jsonPath("$.category") { value("food") }
+            }
+        }
+        assertEquals(2, detailCalls.get() - before) // 한국어 1번 + 현지어 1번, 두 번째 조회는 캐시
+        mockMvc.get("/api/geo/places/unknown") { cookie(me) }.andExpect { status { isNotFound() } }
+        mockMvc.get("/api/geo/autocomplete?q=딤섬").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `목적지를 골라 만든 여행은 좌표·나라를 저장하고, 추천 명소는 멤버만 본다`() {
+        val me = login()
+        val trip = json.readValue(
+            mockMvc.post("/api/trips") {
+                cookie(me); contentType = MediaType.APPLICATION_JSON
+                content = """{"title":"여행","city":"홍콩","baseCurrency":"HKD","lat":22.3,"lng":114.17,"countryCode":"hk"}"""
+            }.andExpect {
+                jsonPath("$.countryCode") { value("HK") }
+                jsonPath("$.lat") { value(22.3) }
+            }.andReturn().response.contentAsString,
+            Map::class.java,
+        )
+        mockMvc.get("/api/trips/${trip["id"]}/recommendations") { cookie(me) }.andExpect {
+            status { isOk() }
+            jsonPath("$[0].name") { value("빅토리아 피크") }
+            jsonPath("$[0].category") { value("sight") }
+        }
+        mockMvc.get("/api/trips/${trip["id"]}/recommendations") { cookie(login()) }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `키가 없으면 검색이 꺼져 있다 (503)`() {
+        val disabled = object : PlacesClient {
+            override val enabled = false
+            override fun autocomplete(input: String, sessionToken: String?, citiesOnly: Boolean, biasLat: Double?, biasLng: Double?) = error("부르면 안 됨")
+            override fun details(placeId: String, sessionToken: String?, languageCode: String) = error("부르면 안 됨")
+            override fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int) = error("부르면 안 됨")
+        }
+        val service = GeoService(disabled, trips)
+        assertEquals(false, service.enabled)
+        assertFailsWith<GeoDisabledException> { service.autocomplete("홍콩", null, true, null, null) }
+    }
+
+    @Test
+    fun `나라 통화와 분류 변환`() {
+        assertEquals("JPY", GeoService.currencyOf("JP"))
+        assertEquals("EUR", GeoService.currencyOf("FR"))
+        assertEquals(null, GeoService.currencyOf(null))
+        assertEquals("cafe", GeoService.categoryOf("coffee_shop"))
+        assertEquals("shopping", GeoService.categoryOf("shopping_mall"))
+        assertEquals("etc", GeoService.categoryOf("lodging"))
+        assertEquals(null, GeoService.localLanguage("KR"))
+    }
+}

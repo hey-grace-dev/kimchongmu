@@ -1,6 +1,7 @@
 package dev.kimchongmu.api.trip
 
 import dev.kimchongmu.api.auth.AuthUser
+import dev.kimchongmu.api.geo.GeoService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -27,6 +28,10 @@ data class CreateTripRequest(
     val endDate: LocalDate? = null,
     @field:Pattern(regexp = "[A-Z]{3}", message = "통화는 KRW처럼 영문 대문자 3자리예요")
     val baseCurrency: String = "KRW",
+    /** 목적지를 검색해서 골랐을 때의 좌표·나라 */
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val countryCode: String? = null,
 )
 
 data class UpdateTripDatesRequest(val startDate: LocalDate, val endDate: LocalDate)
@@ -41,6 +46,11 @@ data class TripResponse(
     val endDate: LocalDate?,
     val baseCurrency: String,
     val inviteCode: String,
+    val lat: Double?,
+    val lng: Double?,
+    val countryCode: String?,
+    /** 목적지 나라의 통화 (HK → HKD). 지출 기록할 때 기본 통화로 쓴다 */
+    val localCurrency: String?,
     val myRole: String,
     val members: List<MemberResponse>,
 )
@@ -65,7 +75,7 @@ class TripController(private val service: TripService) {
     fun create(user: AuthUser, @Valid @RequestBody req: CreateTripRequest): TripResponse =
         service.create(
             user.id,
-            CreateTripCommand(req.title, req.city, req.startDate, req.endDate, req.baseCurrency),
+            CreateTripCommand(req.title, req.city, req.startDate, req.endDate, req.baseCurrency, req.lat, req.lng, req.countryCode),
         ).toResponse()
 
     /** 내가 속한 여행 목록 */
@@ -95,6 +105,10 @@ private fun TripDetail.toResponse() = TripResponse(
     endDate = trip.endDate,
     baseCurrency = trip.baseCurrency,
     inviteCode = trip.inviteCode,
+    lat = trip.lat,
+    lng = trip.lng,
+    countryCode = trip.countryCode,
+    localCurrency = GeoService.currencyOf(trip.countryCode),
     myRole = myRole,
     members = members.map { MemberResponse(it.userId, it.nickname, it.avatarUrl, it.role) },
 )

@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   CheckCircle2Icon,
   ExternalLinkIcon,
   HeartIcon,
+  ListIcon,
+  MapIcon,
   MoreHorizontalIcon,
   RotateCcwIcon,
   Trash2Icon,
@@ -26,13 +29,24 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useGeoEnabled } from "@/components/PlaceSearch";
+import type { MapPin } from "@/components/TripMap";
 import { AddPlaceDrawer } from "./AddPlaceDrawer";
+import { Recommendations } from "./Recommendations";
 
-type Props = { tripId: number; isOrganizer: boolean };
+/** 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
+const TripMap = dynamic(() => import("@/components/TripMap").then((m) => m.TripMap), {
+  ssr: false,
+  loading: () => <Skeleton className="h-80 w-full rounded-lg" />,
+});
+
+type Props = { tripId: number; isOrganizer: boolean; center?: { lat: number; lng: number } };
 
 /** 여행 화면의 "가고 싶은 곳" 영역: 확정된 장소 / 후보(표 많은 순) / 제외된 장소 */
-export function PlacesSection({ tripId, isOrganizer }: Props) {
+export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   const { data, isError } = usePlaces(tripId);
+  const geoEnabled = useGeoEnabled();
+  const [view, setView] = useState<"list" | "map">("list");
   const vote = useVote(tripId);
   const status = useChangePlaceStatus(tripId);
   const del = useDeletePlace(tripId);
@@ -42,7 +56,7 @@ export function PlacesSection({ tripId, isOrganizer }: Props) {
   useEffect(() => {
     if (loadFailed) toast.error("후보를 불러오지 못했어요");
   }, [loadFailed]);
-  const places: Place[] | null = data ?? (loadFailed ? [] : null);
+  const places: Place[] | null = useMemo(() => data ?? (loadFailed ? [] : null), [data, loadFailed]);
 
   function toggleVote(place: Place) {
     vote.mutate(
@@ -78,6 +92,15 @@ export function PlacesSection({ tripId, isOrganizer }: Props) {
   const candidates = sortCandidates(places?.filter((p) => p.status === "candidate") ?? []);
   const dropped = places?.filter((p) => p.status === "dropped") ?? [];
   const topVotes = candidates[0]?.voteCount ?? 0;
+  // 지도에 찍을 핀: 좌표가 있는 후보·확정 장소 (검색으로 올린 장소에만 좌표가 있다)
+  const pins = useMemo<MapPin[]>(
+    () =>
+      (places ?? [])
+        .filter((p) => p.status !== "dropped" && p.lat != null && p.lng != null)
+        .map((p) => ({ id: p.id, name: p.name, lat: p.lat!, lng: p.lng!, tone: p.status === "confirmed" ? "confirmed" : "candidate" })),
+    [places],
+  );
+  const canShowMap = pins.length > 0 || center !== undefined;
 
   const card = (place: Place) => (
     <PlaceCard
@@ -95,8 +118,30 @@ export function PlacesSection({ tripId, isOrganizer }: Props) {
     <section className="mt-8">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-muted-foreground">가고 싶은 곳</h2>
-        <AddPlaceDrawer tripId={tripId} />
+        <div className="flex items-center gap-2">
+          {canShowMap ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={view === "map"}
+              onClick={() => setView((v) => (v === "map" ? "list" : "map"))}
+            >
+              {view === "map" ? <ListIcon /> : <MapIcon />}
+              {view === "map" ? "목록" : "지도"}
+            </Button>
+          ) : null}
+          <AddPlaceDrawer tripId={tripId} bias={center} />
+        </div>
       </div>
+
+      {view === "map" ? (
+        <div className="mt-3">
+          <TripMap center={center} pins={pins} />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {pins.length > 0 ? "진한 점은 확정, 연한 점은 투표 중이에요." : "장소 검색으로 올린 후보가 지도에 표시돼요."}
+          </p>
+        </div>
+      ) : null}
 
       {places === null ? (
         <div className="mt-3 flex flex-col gap-2" aria-busy="true" aria-label="후보 불러오는 중">
@@ -132,6 +177,8 @@ export function PlacesSection({ tripId, isOrganizer }: Props) {
           ) : null}
         </div>
       )}
+
+      {geoEnabled && places ? <Recommendations tripId={tripId} places={places} /> : null}
     </section>
   );
 }

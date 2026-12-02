@@ -26,6 +26,8 @@ data class AddPlaceCommand(
     val mapUrl: String?,
     val category: String?,
     val localAddress: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
 )
 
 /**
@@ -64,6 +66,8 @@ class PlaceService(
             mapUrl = cmd.mapUrl?.trim()?.ifBlank { null }?.also(::requireWebUrl),
             category = category,
             addedBy = userId,
+            lat = cmd.lat?.takeIf { it in -90.0..90.0 },
+            lng = cmd.lng?.takeIf { it in -180.0..180.0 },
         )
         events.publishEvent(TripEvent.place(TripEvent.PLACE_CREATED, tripId, id))
         return row(tripId, id)

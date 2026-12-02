@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
-import type { PlaceCategory } from "@/lib/api";
+import type { GeoPlace, PlaceCategory } from "@/lib/api";
 import { useAddPlace } from "@/lib/placeQueries";
 import { placeCategories } from "@/lib/places";
 import { cn } from "@/lib/utils";
@@ -20,34 +20,54 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { PlaceSearch, useGeoEnabled } from "@/components/PlaceSearch";
 
 /**
  * 후보 올리기. 휴대폰에서 엄지로 쓰기 좋게 아래에서 올라오는 서랍(drawer)에 폼을 넣었다.
- * 장소 검색(지도 API)은 다음 단계라, 지금은 이름·주소·지도 링크를 직접 적는다.
+ * 장소 검색이 켜져 있으면(서버에 Google 키) 위에서 검색해 고르면 아래 칸이 모두 채워진다. 직접 적어도 된다.
  */
-export function AddPlaceDrawer({ tripId }: { tripId: number }) {
+const EMPTY = { name: "", address: "", localAddress: "", mapUrl: "" };
+
+export function AddPlaceDrawer({ tripId, bias }: { tripId: number; bias?: { lat: number; lng: number } }) {
+  const geoEnabled = useGeoEnabled();
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<PlaceCategory>("food");
+  const [fields, setFields] = useState(EMPTY);
+  // 검색으로 고른 장소의 좌표. 이름을 직접 고치면 다른 장소일 수 있어 지운다
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => {
+    setFields((f) => ({ ...f, [key]: e.target.value }));
+    if (key === "name") setCoords(null);
+  };
+
+  function fillFrom(p: GeoPlace) {
+    setFields({ name: p.name, address: p.address ?? "", localAddress: p.localAddress ?? "", mapUrl: p.mapUrl ?? "" });
+    setCategory(p.category);
+    setCoords(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null);
+  }
   const add = useAddPlace(tripId);
   const submitting = add.isPending;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const value = (name: string) => (form.get(name) as string | null)?.trim() || undefined;
+    const value = (v: string) => v.trim() || undefined;
 
     try {
       // 성공하면 useAddPlace가 목록 캐시에 붙인다
       const place = await add.mutateAsync({
-        name: value("name") ?? "",
-        address: value("address"),
-        localAddress: value("localAddress"),
-        mapUrl: value("mapUrl"),
+        name: fields.name.trim(),
+        address: value(fields.address),
+        localAddress: value(fields.localAddress),
+        mapUrl: value(fields.mapUrl),
         category,
+        lat: coords?.lat,
+        lng: coords?.lng,
       });
       toast.success(`"${place.name}"을(를) 후보로 올렸어요`);
       setOpen(false);
       setCategory("food");
+      setFields(EMPTY);
+      setCoords(null);
     } catch {
       toast.error("후보를 올리지 못했어요", { description: "지도 링크는 https:// 로 시작해야 해요." });
     }
@@ -66,6 +86,13 @@ export function AddPlaceDrawer({ tripId }: { tripId: number }) {
           </DrawerHeader>
 
           <div className="flex flex-col gap-4 px-4">
+            {geoEnabled ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="place-search">장소 검색</Label>
+                <PlaceSearch id="place-search" kind="place" placeholder="식당·카페·명소 이름으로 검색" bias={bias} onPick={fillFrom} />
+                <p className="text-xs text-muted-foreground">고르면 아래 칸이 채워져요. 검색에 없으면 직접 적어 주세요.</p>
+              </div>
+            ) : null}
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">분류</legend>
               <div className="flex flex-wrap gap-2">
@@ -90,21 +117,22 @@ export function AddPlaceDrawer({ tripId }: { tripId: number }) {
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-name">이름</Label>
-              <Input id="place-name" name="name" required maxLength={200} placeholder="가고 싶은 식당·카페·장소 이름" />
+              <Input id="place-name" required maxLength={200} value={fields.name} onChange={set("name")} placeholder="가고 싶은 식당·카페·장소 이름" />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-address">주소 (선택)</Label>
-              <Input id="place-address" name="address" maxLength={500} placeholder="주소나 동네 이름" />
+              <Input id="place-address" maxLength={500} value={fields.address} onChange={set("address")} placeholder="주소나 동네 이름" />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-local-address">현지어 주소 (선택)</Label>
-              <Input id="place-local-address" name="localAddress" maxLength={500} placeholder="택시 기사에게 보여줄 현지 글자 주소" />
+              <Input id="place-local-address" maxLength={500} value={fields.localAddress} onChange={set("localAddress")} placeholder="택시 기사에게 보여줄 현지 글자 주소" />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="place-map">지도 링크 (선택)</Label>
               <Input
                 id="place-map"
-                name="mapUrl"
+                value={fields.mapUrl}
+                onChange={set("mapUrl")}
                 type="url"
                 inputMode="url"
                 maxLength={2000}
