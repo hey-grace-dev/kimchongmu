@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/api";
 import { bookingsKey } from "@/lib/bookingQueries";
+import { checklistKey } from "@/lib/checklistQueries";
 import { expensesKey, settlementKey } from "@/lib/expenseQueries";
 import { itineraryKey } from "@/lib/itineraryQueries";
 import { placesKey } from "@/lib/placeQueries";
@@ -24,6 +25,7 @@ const EVENTS: Record<string, ((tripId: number) => readonly unknown[])[]> = {
   "booking.deleted": [bookingsKey],
   "expense.created": [expensesKey, settlementKey],
   "expense.deleted": [expensesKey, settlementKey],
+  "checklist.updated": [checklistKey],
 };
 
 // 배포·재시작은 보통 20~30초. 간격이 이보다 길면 서버가 살아난 뒤에도 한참 기다리게 된다

@@ -59,6 +59,7 @@ export async function saveTripForOffline(tripId: number, voucherUrls: string[]) 
       `/api/trips/${tripId}/bookings`,
       `/api/trips/${tripId}/expenses`,
       `/api/trips/${tripId}/settlement`,
+      `/api/trips/${tripId}/checklist`,
       ...voucherUrls,
     ],
   });
