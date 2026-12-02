@@ -23,7 +23,7 @@ class MigrationTest(@Autowired private val jdbc: JdbcTemplate) {
     }
 
     @Test
-    fun `마이그레이션으로 테이블 11개가 모두 생성된다`() {
+    fun `마이그레이션으로 테이블 13개가 모두 생성된다`() {
         val tables = jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'",
             String::class.java,
@@ -34,6 +34,7 @@ class MigrationTest(@Autowired private val jdbc: JdbcTemplate) {
                 "users", "trips", "trip_members", "places", "votes",
                 "itinerary_items", "bookings", "attachments", "expenses", "expense_shares",
                 "stored_files", // V4: 바우처 파일 내용
+                "push_subscriptions", "notification_log", // V7: 웹 푸시 알림
             ),
             tables,
         )

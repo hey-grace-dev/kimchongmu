@@ -6,6 +6,7 @@ import { ArrowLeftIcon, CalendarDaysIcon, MapPinIcon } from "lucide-react";
 import { formatDateRange } from "@/lib/format";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { NotificationToggle } from "@/components/NotificationToggle";
 import { InviteShare } from "./InviteShare";
 import { PlacesSection } from "./PlacesSection";
 import { TripDashboard } from "./TripDashboard";
@@ -66,6 +67,8 @@ export function TripHome() {
           ))}
         </ul>
       </section>
+
+      <NotificationToggle />
 
       <div className="mt-auto pt-10">
         <InviteShare code={trip.inviteCode} title={trip.title} />
