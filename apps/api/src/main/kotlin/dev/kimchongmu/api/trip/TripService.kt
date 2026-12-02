@@ -22,6 +22,10 @@ data class CreateTripCommand(
     val startDate: LocalDate?,
     val endDate: LocalDate?,
     val baseCurrency: String,
+    /** 목적지를 검색해서 골랐을 때의 좌표·나라 (직접 적으면 null) */
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val countryCode: String? = null,
 )
 
 data class TripDetail(val trip: Trip, val myRole: String, val members: List<Member>)
@@ -55,6 +59,9 @@ class TripService(
             baseCurrency = cmd.baseCurrency,
             inviteCode = newInviteCode(),
             createdBy = userId,
+            lat = cmd.lat?.takeIf { it in -90.0..90.0 },
+            lng = cmd.lng?.takeIf { it in -180.0..180.0 },
+            countryCode = cmd.countryCode?.uppercase()?.takeIf { it.matches(Regex("[A-Z]{2}")) },
         )
         trips.addMember(tripId, userId, ROLE_ORGANIZER)
         return detail(tripId, userId)

@@ -33,6 +33,9 @@ app:
     client-secret: ${KAKAO_CLIENT_SECRET:}
     # 웹(Next.js)이 /api/* 를 API로 프록시하므로, 카카오가 돌아올 주소도 웹 주소다
     redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:3000/api/auth/kakao/callback}
+  google:
+    # Google Places API (New) 키. 비어 있으면 장소 검색·추천이 꺼지고 화면은 직접 입력만 보여준다
+    places-api-key: ${GOOGLE_PLACES_API_KEY:}
   auth:
     # 로컬 개발용 기본값. 운영에서는 반드시 JWT_SECRET 환경 변수로 32자 이상 임의 문자열을 넣는다.
     jwt-secret: ${JWT_SECRET:local-dev-only-secret-change-me-0123456789}

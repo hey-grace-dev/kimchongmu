@@ -58,6 +58,7 @@ pnpm dev
 | api | `SECURE_COOKIE` | `false` | `true` (https에서만 쿠키 전송) |
 | api | `WEB_BASE_URL` | `http://localhost:3000` | Vercel 주소 |
 | api | `KAKAO_CLIENT_ID` / `KAKAO_CLIENT_SECRET` | `.env.local` | 카카오 앱 키 |
+| api | `GOOGLE_PLACES_API_KEY` | `.env.local` (없으면 검색·추천이 꺼지고 직접 입력) | Google Cloud의 Places API (New) 키 |
 | api | `KAKAO_REDIRECT_URI` | `http://localhost:3000/api/auth/kakao/callback` | `https://<Vercel 주소>/api/auth/kakao/callback` |
 | web | `API_ORIGIN` | `http://localhost:8080` | Render 주소 |
 | web | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Vercel 주소 (카톡 미리보기 이미지 주소에 쓰임) |
@@ -216,6 +217,14 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 ## 한눈에 보기 (총무 대시보드)
 
 여행 첫 화면 위쪽 카드: 여행까지 D-day, 투표 중인 후보, 일정에 안 넣은 확정 장소, 남은 할 일(마감 지남 강조), 내가 받을 돈·낼 돈. 각 줄을 누르면 그 탭으로 간다.
+
+## 장소 검색·추천·지도
+
+- **목적지·장소 검색**: Google Places API (New). 키는 서버에만 두고 브라우저는 `/api/geo/*`로 묻는다. 입력 중 추천과 마지막 선택을 한 세션으로 묶어 추천 요금이 붙지 않게 하고, 상세는 꼭 필요한 필드만 요청한다(무료 한도 안). 같은 장소 상세·추천은 서버에서 하루 캐시.
+- 목적지를 고르면 좌표·나라가 저장되고, 그 나라 통화가 지출 기록의 기본 통화가 된다. 장소를 고르면 한국어 주소 + 현지어 주소(택시 기사용)·지도 링크·분류가 자동으로 채워진다.
+- **추천**: 목적지 근처 "가볼 만한 곳"을 보여주고 "+ 후보로"로 바로 올린다.
+- **지도**: MapLibre + OpenFreeMap (키·사용량 제한 없음, 전 세계). 지도를 펼칠 때만 불러온다.
+- **통화**: 브라우저가 아는 모든 통화(약 160개)를 "자주 쓰는 통화"와 "모든 통화"로 나눠 보여준다.
 
 ## 디자인 토큰
 

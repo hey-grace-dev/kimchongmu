@@ -41,14 +41,34 @@ export function parseMoney(text: string, currency: string): number | null {
   return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
 }
 
-/** 자주 쓰는 통화 (여행 만들기의 정산 기준 통화 목록과 같은 순서) */
-export const currencies = [
-  { code: "KRW", label: "원 (KRW)" },
-  { code: "JPY", label: "엔 (JPY)" },
-  { code: "HKD", label: "홍콩달러 (HKD)" },
-  { code: "TWD", label: "대만달러 (TWD)" },
-  { code: "THB", label: "바트 (THB)" },
-  { code: "VND", label: "동 (VND)" },
-  { code: "USD", label: "달러 (USD)" },
-  { code: "EUR", label: "유로 (EUR)" },
-];
+/** 한국 여행자가 자주 쓰는 통화 (위쪽에 따로 보여준다) */
+const POPULAR = ["KRW", "USD", "JPY", "EUR", "CNY", "HKD", "TWD", "THB", "VND", "SGD", "PHP", "MYR", "IDR", "AUD", "GBP", "CAD", "CHF", "NZD", "MOP", "MNT"];
+
+export type CurrencyOption = { code: string; label: string };
+
+/** "HKD · 홍콩 달러". 좁은 칸에서 잘려도 코드가 보이게 코드를 앞에. 이름은 브라우저가 아는 한국어 이름 */
+function label(code: string, names: Intl.DisplayNames | null): string {
+  const name = names?.of(code);
+  return name && name !== code ? `${code} · ${name}` : code;
+}
+
+/**
+ * 통화 선택지: 자주 쓰는 통화 + 나머지 전 세계 통화(한국어 이름 가나다순).
+ * 목록은 브라우저(Intl)가 아는 ISO 4217 통화 전체라 따로 관리하지 않아도 된다.
+ */
+export function currencyOptions(): { popular: CurrencyOption[]; others: CurrencyOption[] } {
+  let names: Intl.DisplayNames | null = null;
+  let all: string[] = POPULAR;
+  try {
+    names = new Intl.DisplayNames("ko", { type: "currency" });
+    all = Intl.supportedValuesOf("currency");
+  } catch {
+    // 아주 오래된 브라우저면 자주 쓰는 통화만
+  }
+  const popular = POPULAR.map((code) => ({ code, label: label(code, names) }));
+  const others = all
+    .filter((code) => !POPULAR.includes(code))
+    .map((code) => ({ code, label: label(code, names) }))
+    .sort((a, b) => a.label.localeCompare(b.label, "ko"));
+  return { popular, others };
+}

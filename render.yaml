@@ -35,3 +35,6 @@ services:
         sync: false
       - key: KAKAO_REDIRECT_URI
         sync: false
+      # Google Places API (New) 키. 없으면 장소 검색·추천만 꺼진다
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false

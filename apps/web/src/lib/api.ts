@@ -58,6 +58,12 @@ export type Trip = {
   endDate: string | null;
   baseCurrency: string;
   inviteCode: string;
+  /** 목적지 좌표·나라 (목적지를 검색해서 골랐을 때만) */
+  lat: number | null;
+  lng: number | null;
+  countryCode: string | null;
+  /** 목적지 나라의 통화 (HK → HKD). 지출 기록할 때 기본 통화 */
+  localCurrency: string | null;
   myRole: Role;
   members: Member[];
 };
@@ -77,6 +83,9 @@ export type CreateTripInput = {
   startDate?: string;
   endDate?: string;
   baseCurrency?: string;
+  lat?: number;
+  lng?: number;
+  countryCode?: string;
 };
 
 export const createTrip = (input: CreateTripInput) =>
@@ -101,6 +110,8 @@ export type Place = {
   address: string | null;
   /** 현지어 주소 (택시 기사에게 보여주기) */
   localAddress: string | null;
+  lat: number | null;
+  lng: number | null;
   mapUrl: string | null;
   category: PlaceCategory | null;
   status: PlaceStatus;
@@ -112,7 +123,52 @@ export type Place = {
   createdAt: string;
 };
 
-export type AddPlaceInput = { name: string; address?: string; localAddress?: string; mapUrl?: string; category?: PlaceCategory };
+export type AddPlaceInput = {
+  name: string;
+  address?: string;
+  localAddress?: string;
+  mapUrl?: string;
+  category?: PlaceCategory;
+  lat?: number;
+  lng?: number;
+};
+
+/** 장소 검색(Google Places를 우리 API가 대신 부름) */
+export type GeoSuggestion = { placeId: string; main: string; secondary: string | null };
+
+export type GeoPlace = {
+  placeId: string;
+  name: string;
+  address: string | null;
+  localAddress: string | null;
+  lat: number | null;
+  lng: number | null;
+  countryCode: string | null;
+  /** 그 나라 통화 (HK → HKD) */
+  currency: string | null;
+  mapUrl: string | null;
+  category: PlaceCategory;
+};
+
+/** 검색 기능이 켜져 있는지. 키가 없거나 로그인 전이면 false → 직접 입력만 */
+export async function fetchGeoEnabled(): Promise<boolean> {
+  try {
+    return (await apiFetch<{ enabled: boolean }>("/api/geo/status")).enabled;
+  } catch {
+    return false;
+  }
+}
+
+export const geoAutocomplete = (q: string, session: string, kind: "city" | "place", bias?: { lat: number; lng: number }) =>
+  apiFetch<GeoSuggestion[]>(
+    `/api/geo/autocomplete?q=${encodeURIComponent(q)}&session=${session}&kind=${kind}` +
+      (bias ? `&lat=${bias.lat}&lng=${bias.lng}` : ""),
+  );
+
+export const geoPlace = (placeId: string, session: string) =>
+  apiFetch<GeoPlace>(`/api/geo/places/${encodeURIComponent(placeId)}?session=${session}`);
+
+export const fetchRecommendations = (tripId: number) => apiFetch<GeoPlace[]>(`/api/trips/${tripId}/recommendations`);
 
 export const fetchPlaces = (tripId: number) => apiFetch<Place[]>(`/api/trips/${tripId}/places`);
 

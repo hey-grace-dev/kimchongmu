@@ -12,6 +12,9 @@ data class Place(
     val address: String?,
     /** 현지어 주소 (택시 기사에게 보여주기). 당일 모드에서 크게 보여준다 */
     val localAddress: String?,
+    /** 좌표 (장소 검색으로 골랐을 때). 지도에 핀을 찍는 데 쓴다 */
+    val lat: Double?,
+    val lng: Double?,
     val mapUrl: String?,
     val category: String?,
     val status: String,
@@ -35,6 +38,8 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
             name = rs.getString("name"),
             address = rs.getString("address"),
             localAddress = rs.getString("local_address"),
+            lat = (rs.getObject("lat") as Number?)?.toDouble(),
+            lng = (rs.getObject("lng") as Number?)?.toDouble(),
             mapUrl = rs.getString("map_url"),
             category = rs.getString("category"),
             status = rs.getString("status"),
@@ -45,14 +50,15 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
 
     fun insert(
         tripId: Long, name: String, address: String?, localAddress: String?, mapUrl: String?, category: String?, addedBy: Long,
+        lat: Double? = null, lng: Double? = null,
     ): Long =
         jdbc.queryForObject(
             """
-            INSERT INTO places (trip_id, name, address, local_address, map_url, category, added_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+            INSERT INTO places (trip_id, name, address, local_address, map_url, category, added_by, lat, lng)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
             """.trimIndent(),
             Long::class.java,
-            tripId, name, address, localAddress, mapUrl, category, addedBy,
+            tripId, name, address, localAddress, mapUrl, category, addedBy, lat, lng,
         )!!
 
     fun findById(id: Long): Place? =

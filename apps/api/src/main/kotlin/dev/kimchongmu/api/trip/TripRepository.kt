@@ -14,6 +14,10 @@ data class Trip(
     val baseCurrency: String,
     val inviteCode: String,
     val createdBy: Long,
+    /** 목적지 좌표·나라. 목적지를 검색해서 골랐을 때만 있다 */
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val countryCode: String? = null,
 )
 
 data class Member(val userId: Long, val nickname: String, val avatarUrl: String?, val role: String)
@@ -34,6 +38,9 @@ class TripRepository(private val jdbc: JdbcTemplate) {
             baseCurrency = rs.getString("base_currency").trim(),
             inviteCode = rs.getString("invite_code"),
             createdBy = rs.getLong("created_by"),
+            lat = (rs.getObject("lat") as Number?)?.toDouble(),
+            lng = (rs.getObject("lng") as Number?)?.toDouble(),
+            countryCode = rs.getString("country_code")?.trim(),
         )
     }
 
@@ -45,14 +52,17 @@ class TripRepository(private val jdbc: JdbcTemplate) {
         baseCurrency: String,
         inviteCode: String,
         createdBy: Long,
+        lat: Double? = null,
+        lng: Double? = null,
+        countryCode: String? = null,
     ): Long =
         jdbc.queryForObject(
             """
-            INSERT INTO trips (title, city, start_date, end_date, base_currency, invite_code, created_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+            INSERT INTO trips (title, city, start_date, end_date, base_currency, invite_code, created_by, lat, lng, country_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
             """.trimIndent(),
             Long::class.java,
-            title, city, startDate, endDate, baseCurrency, inviteCode, createdBy,
+            title, city, startDate, endDate, baseCurrency, inviteCode, createdBy, lat, lng, countryCode,
         )!!
 
     fun inviteCodeExists(code: String): Boolean =
