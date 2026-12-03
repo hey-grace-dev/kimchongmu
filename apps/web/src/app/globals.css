@@ -7,17 +7,19 @@
  * - 원시 값(palette)과 의미 토큰(semantic)을 나눈다.
  * - 컴포넌트는 의미 토큰만 사용한다. 다크 모드는 의미 토큰만 바꾼다.
  * - shadcn/ui 컴포넌트가 쓰는 이름(--background, --muted 등)도 아래에서 우리 토큰에 연결한다.
- *   그래서 shadcn 컴포넌트를 추가해도 김총무의 민트 색과 모양으로 보인다.
+ *   그래서 shadcn 컴포넌트를 추가해도 김총무의 남색(로고 색)과 모양으로 보인다.
  * - 다크 모드는 휴대폰 설정(prefers-color-scheme)을 따른다. (Tailwind의 dark: 기본 동작과 같음)
  */
 :root {
   /* palette */
-  --palette-mint-50: #ecfdf7;
-  --palette-mint-100: #d1faec;
-  --palette-mint-500: #10b981;
-  --palette-mint-600: #059669;
-  --palette-mint-700: #047857;
-  --palette-mint-800: #065f46;
+  /* 남색: 로고 색(#001850)에서 뽑은 단계. 900이 로고 그대로 */
+  --palette-navy-50: #f2f4fb;
+  --palette-navy-100: #e8edfb;
+  --palette-navy-200: #cdd6f3;
+  --palette-navy-300: #a9b8ec;
+  --palette-navy-500: #4f67c4;
+  --palette-navy-900: #001850;
+  --palette-navy-950: #000d30;
   --palette-gray-0: #ffffff;
   --palette-gray-50: #f8fafc;
   --palette-gray-100: #f1f5f9;
@@ -41,9 +43,9 @@
   --text-muted: var(--palette-gray-600);
   /* 글자로 쓰는 색은 흰 바탕과의 대비가 4.5:1 이상이어야 읽기 쉽다(WCAG AA). 그래서 한 단계 진한 색을 쓴다 */
   --text-subtle: var(--palette-gray-500); /* 4.8:1 (gray-400은 2.6:1) */
-  --primary: var(--palette-mint-700); /* 5.5:1 (mint-600은 3.8:1) */
-  --primary-hover: var(--palette-mint-800);
-  --primary-soft: var(--palette-mint-50);
+  --primary: var(--palette-navy-900); /* 로고 남색. 흰 바탕과 16:1 */
+  --primary-hover: var(--palette-navy-950);
+  --primary-soft: var(--palette-navy-50);
   --on-primary: var(--palette-gray-0);
   --danger: var(--palette-red-600); /* 4.8:1 */
   --warning: var(--palette-amber-700); /* 5.0:1 */
@@ -75,18 +77,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: var(--palette-gray-900);
-    --bg-subtle: var(--palette-gray-800);
-    --surface: var(--palette-gray-800);
-    --border: #334155;
+    /* 어두운 화면도 남색 기운이 도는 밤하늘 색으로 */
+    --bg: #0a1128;
+    --bg-subtle: #131c3a;
+    --surface: #131c3a;
+    --border: #27325a;
     --text: var(--palette-gray-50);
     --text-muted: var(--palette-gray-400);
     --text-subtle: var(--palette-gray-400); /* 어두운 바탕에서는 밝은 회색이어야 읽힌다 */
-    --primary: var(--palette-mint-500);
-    --primary-hover: var(--palette-mint-600);
-    /* 밝은 민트 버튼 위 흰 글자는 대비가 2.5:1이라 어두운 글자로 (7:1) */
-    --on-primary: var(--palette-gray-900);
-    --primary-soft: #064e3b;
+    /* 어두운 바탕에서 남색은 안 보이니 밝은 하늘빛 남색을 쓴다. 그 위 글자는 로고 남색 (9:1) */
+    --primary: var(--palette-navy-300);
+    --primary-hover: var(--palette-navy-200);
+    --on-primary: var(--palette-navy-900);
+    --primary-soft: #1a2550;
   }
 }
 
