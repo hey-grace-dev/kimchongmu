@@ -126,7 +126,7 @@ export function ItineraryView() {
                   )}
                 >
                   {v === "list" ? <ListIcon className="size-4" /> : <MapIcon className="size-4" />}
-                  {v === "list" ? "목록" : "동선 지도"}
+                  {v === "list" ? "목록" : "지도"}
                 </button>
               ))}
             </div>
