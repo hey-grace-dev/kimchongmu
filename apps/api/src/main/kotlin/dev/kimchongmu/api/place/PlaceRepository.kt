@@ -17,6 +17,8 @@ data class Place(
     val lng: Double?,
     val mapUrl: String?,
     val category: String?,
+    /** 장소 검색으로 올렸을 때의 Google 장소 ID (사진용) */
+    val googlePlaceId: String?,
     val status: String,
     val addedBy: Long,
     val createdAt: OffsetDateTime,
@@ -42,6 +44,7 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
             lng = (rs.getObject("lng") as Number?)?.toDouble(),
             mapUrl = rs.getString("map_url"),
             category = rs.getString("category"),
+            googlePlaceId = rs.getString("google_place_id"),
             status = rs.getString("status"),
             addedBy = rs.getLong("added_by"),
             createdAt = rs.getObject("created_at", OffsetDateTime::class.java),
@@ -50,15 +53,15 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
 
     fun insert(
         tripId: Long, name: String, address: String?, localAddress: String?, mapUrl: String?, category: String?, addedBy: Long,
-        lat: Double? = null, lng: Double? = null,
+        lat: Double? = null, lng: Double? = null, googlePlaceId: String? = null,
     ): Long =
         jdbc.queryForObject(
             """
-            INSERT INTO places (trip_id, name, address, local_address, map_url, category, added_by, lat, lng)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+            INSERT INTO places (trip_id, name, address, local_address, map_url, category, added_by, lat, lng, google_place_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
             """.trimIndent(),
             Long::class.java,
-            tripId, name, address, localAddress, mapUrl, category, addedBy, lat, lng,
+            tripId, name, address, localAddress, mapUrl, category, addedBy, lat, lng, googlePlaceId,
         )!!
 
     fun findById(id: Long): Place? =

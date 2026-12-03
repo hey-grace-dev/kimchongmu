@@ -20,6 +20,8 @@ data class PlaceInfo(
     val countryCode: String?,
     val mapsUri: String?,
     val primaryType: String?,
+    /** 대표 사진의 이름 ("places/…/photos/…"). 사진 주소를 받을 때 쓴다. 사진이 없으면 null */
+    val photoName: String? = null,
 )
 
 /**
@@ -31,6 +33,12 @@ interface PlacesClient {
     fun autocomplete(input: String, sessionToken: String?, citiesOnly: Boolean, biasLat: Double?, biasLng: Double?): List<Suggestion>
     fun details(placeId: String, sessionToken: String?, languageCode: String): PlaceInfo?
     fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int): List<PlaceInfo>
+
+    /** 장소의 대표 사진 이름만 (사진 칸만 받는 가벼운 조회). 없으면 null */
+    fun photoName(placeId: String): String? = null
+
+    /** 사진 이름 → 브라우저가 바로 띄울 수 있는 이미지 주소 (키가 들어 있지 않은 googleusercontent 주소) */
+    fun photoUri(photoName: String, maxWidthPx: Int): String? = null
 }
 
 /**
@@ -79,8 +87,28 @@ class GooglePlacesClient(
                     .build(placeId)
             }
             .header("X-Goog-Api-Key", apiKey)
-            .header("X-Goog-FieldMask", "id,displayName,formattedAddress,location,addressComponents,googleMapsUri,primaryType")
+            .header("X-Goog-FieldMask", "id,displayName,formattedAddress,location,addressComponents,googleMapsUri,primaryType,photos")
             .retrieve().body<GPlace>()?.toInfo()
+
+    // 사진 칸만 받는 상세 조회는 가장 싼 등급(IDs Only)이다
+    override fun photoName(placeId: String): String? =
+        http.get().uri("/places/{id}", placeId)
+            .header("X-Goog-Api-Key", apiKey)
+            .header("X-Goog-FieldMask", "photos")
+            .retrieve().body<GPlace>()?.photos?.firstOrNull()?.name
+
+    /**
+     * 사진 한 장 = 요청 한 번(요금이 붙는다). 그래서 GeoService가 하루 동안 결과를 저장해 둔다.
+     * skipHttpRedirect=true로 이미지 대신 이미지 주소(JSON)를 받아, 브라우저를 그 주소로 보낸다.
+     */
+    override fun photoUri(photoName: String, maxWidthPx: Int): String? {
+        require(PHOTO_NAME.matches(photoName)) { "사진 이름 모양이 이상해요" }
+        return http.get()
+            // 이름에 "/"가 들어 있어 경로 변수로 넣으면 %2F로 바뀐다. 그래서 모양을 검사한 뒤 경로에 그대로 붙인다
+            .uri { b -> b.path("/$photoName/media").queryParam("maxWidthPx", maxWidthPx).queryParam("skipHttpRedirect", true).build() }
+            .header("X-Goog-Api-Key", apiKey)
+            .retrieve().body<PhotoMedia>()?.photoUri
+    }
 
     override fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int): List<PlaceInfo> {
         val body = buildMap<String, Any> {
@@ -93,11 +121,15 @@ class GooglePlacesClient(
             .header("X-Goog-Api-Key", apiKey)
             .header(
                 "X-Goog-FieldMask",
-                "places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri,places.primaryType",
+                "places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri,places.primaryType,places.photos",
             )
             .body(body)
             .retrieve().body<SearchTextResponse>()
             ?.places.orEmpty().mapNotNull { it.toInfo() }
+    }
+
+    private companion object {
+        val PHOTO_NAME = Regex("^places/[A-Za-z0-9_-]+/photos/[A-Za-z0-9_-]+$")
     }
 
     private fun circle(lat: Double, lng: Double, radius: Double) =
@@ -134,6 +166,7 @@ class GooglePlacesClient(
         val addressComponents: List<Component>?,
         val googleMapsUri: String?,
         val primaryType: String?,
+        val photos: List<Photo>? = null,
     ) {
         fun toInfo(): PlaceInfo? = id?.let {
             PlaceInfo(
@@ -145,9 +178,16 @@ class GooglePlacesClient(
                 countryCode = addressComponents?.firstOrNull { c -> c.types.orEmpty().contains("country") }?.shortText,
                 mapsUri = googleMapsUri,
                 primaryType = primaryType,
+                photoName = photos?.firstOrNull()?.name,
             )
         }
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private data class Photo(val name: String?)
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private data class PhotoMedia(val photoUri: String?)
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class SearchTextResponse(val places: List<GPlace>?)

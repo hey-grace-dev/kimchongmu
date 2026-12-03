@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDaysIcon, ChevronRightIcon, ClipboardCheckIcon, HeartIcon, WalletIcon, type LucideIcon } from "lucide-react";
+import { BellRingIcon, CalendarDaysIcon, ChevronRightIcon, ClipboardCheckIcon, HeartIcon, WalletIcon, type LucideIcon } from "lucide-react";
 import { useBookings } from "@/lib/bookingQueries";
 import { todayIso } from "@/lib/bookings";
 import { useMe, useSettlement } from "@/lib/expenseQueries";
@@ -9,7 +9,6 @@ import { daysBetween } from "@/lib/format";
 import { useItinerary } from "@/lib/itineraryQueries";
 import { formatMoney } from "@/lib/money";
 import { usePlaces } from "@/lib/placeQueries";
-import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentTrip } from "./TripContext";
 
@@ -21,10 +20,23 @@ function tripCountdown(start: string | null, end: string | null, today: string):
   return `여행 중 ${daysBetween(start, today).length}일차`;
 }
 
-type Row = { href: string; icon: LucideIcon; label: string; value: string | null; alert?: string | null };
+type Tile = {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  /** 크게 보여줄 숫자·금액 */
+  big: string;
+  /** 숫자 아래 한 줄 설명 */
+  sub: string;
+  /** 0~1. 얼마나 끝났나 (막대). 셀 게 없으면 null */
+  progress: number | null;
+  alert?: string | null;
+};
 
 /**
  * 여행 첫 화면 위쪽의 "한눈에 보기" (기획서: 총무를 위한 대시보드, 남은 일이 한눈에).
+ * - 맨 위 남색 띠: D-day와 "지금 할 일" 한 줄 (가장 급한 것 하나만)
+ * - 아래 2×2 타일: 후보·일정·예약·정산을 큰 숫자와 진행 막대로
  * 각 탭이 이미 불러오는 목록을 그대로 쓰므로, 탭을 옮겨도 다시 불러오지 않고 실시간으로 같이 바뀐다.
  */
 export function TripDashboard() {
@@ -37,9 +49,10 @@ export function TripDashboard() {
   const today = todayIso();
 
   const loading = !places || !items || !bookings || !settlement;
-  if (loading) return <Skeleton className="mt-6 h-48 w-full rounded-lg" aria-label="한눈에 보기 불러오는 중" />;
+  if (loading) return <Skeleton className="mt-6 h-72 w-full rounded-lg" aria-label="한눈에 보기 불러오는 중" />;
 
-  const voting = places.filter((p) => p.status === "candidate").length;
+  const candidates = places.filter((p) => p.status === "candidate");
+  const notVoted = candidates.filter((p) => !p.votedByMe).length;
   const confirmed = places.filter((p) => p.status === "confirmed");
   const scheduled = new Set(items.flatMap((i) => (i.place ? [i.place.id] : [])));
   const unscheduled = confirmed.filter((p) => !scheduled.has(p.id)).length;
@@ -47,58 +60,111 @@ export function TripDashboard() {
   const overdue = todo.filter((b) => b.dueDate && b.dueDate < today).length;
   const mine = todo.filter((b) => b.assignedToMe).length;
   const myNet = me ? settlement.balances.find((b) => b.person.id === me.id)?.net : undefined;
+  const ratio = (done: number, total: number) => (total === 0 ? null : done / total);
+  const base = `/trips/${trip.id}`;
 
-  const rows: Row[] = [
+  const tiles: Tile[] = [
     {
-      href: `/trips/${trip.id}`,
+      href: base,
       icon: HeartIcon,
       label: "후보·투표",
-      value: places.length === 0 ? "아직 후보가 없어요" : `투표 중 ${voting}곳 · 확정 ${confirmed.length}곳`,
+      big: places.length === 0 ? "0곳" : `${candidates.length}곳`,
+      sub: places.length === 0 ? "후보를 올려 보세요" : `투표 중 · 확정 ${confirmed.length}곳`,
+      progress: ratio(confirmed.length, confirmed.length + candidates.length),
     },
     {
-      href: `/trips/${trip.id}/itinerary`,
+      href: `${base}/itinerary`,
       icon: CalendarDaysIcon,
       label: "일정",
-      value: unscheduled > 0 ? `일정 밖 확정 장소 ${unscheduled}곳` : `${items.length}개 일정`,
+      big: `${items.length}개`,
+      sub: unscheduled > 0 ? `확정 장소 ${unscheduled}곳이 아직 일정 밖` : items.length === 0 ? "날짜별로 정리해요" : "확정 장소 모두 배치",
+      progress: ratio(confirmed.length - unscheduled, confirmed.length),
     },
     {
-      href: `/trips/${trip.id}/bookings`,
+      href: `${base}/bookings`,
       icon: ClipboardCheckIcon,
       label: "예약·할 일",
-      value: bookings.length === 0 ? "아직 없어요" : todo.length === 0 ? "모두 끝났어요" : `${todo.length}개 남음${mine > 0 ? ` · 내 담당 ${mine}` : ""}`,
+      big: bookings.length === 0 ? "0개" : todo.length === 0 ? "완료" : `${todo.length}개`,
+      sub: bookings.length === 0 ? "아직 없어요" : todo.length === 0 ? "모두 끝났어요" : mine > 0 ? `남음 · 내 담당 ${mine}` : "남음",
+      progress: ratio(bookings.length - todo.length, bookings.length),
       alert: overdue > 0 ? `마감 지남 ${overdue}` : null,
     },
     {
-      href: `/trips/${trip.id}/settlement`,
+      href: `${base}/settlement`,
       icon: WalletIcon,
       label: "정산",
-      value:
+      big:
+        myNet === undefined || myNet === 0
+          ? formatMoney(settlement.totalSpent, settlement.baseCurrency)
+          : formatMoney(Math.abs(myNet), settlement.baseCurrency),
+      sub:
         settlement.totalSpent === 0
-          ? "아직 기록한 지출이 없어요"
+          ? "아직 지출이 없어요"
           : myNet === undefined || myNet === 0
-            ? `총 ${formatMoney(settlement.totalSpent, settlement.baseCurrency)}`
+            ? "함께 쓴 돈"
             : myNet > 0
-              ? `내가 받을 돈 ${formatMoney(myNet, settlement.baseCurrency)}`
-              : `내가 낼 돈 ${formatMoney(-myNet, settlement.baseCurrency)}`,
+              ? "내가 받을 돈"
+              : "내가 낼 돈",
+      progress: null,
     },
   ];
+
+  // 지금 가장 먼저 할 일 하나 (급한 순서)
+  const next: { text: string; href: string } | null =
+    overdue > 0
+      ? { text: `마감 지난 예약 ${overdue}개를 확인해 주세요`, href: `${base}/bookings` }
+      : mine > 0
+        ? { text: `내가 맡은 예약 ${mine}개가 남았어요`, href: `${base}/bookings` }
+        : notVoted > 0
+          ? { text: `아직 투표 안 한 후보가 ${notVoted}곳 있어요`, href: `${base}#places` }
+          : unscheduled > 0
+            ? { text: `확정 장소 ${unscheduled}곳을 일정에 넣어 주세요`, href: `${base}/itinerary` }
+            : null;
   const countdown = tripCountdown(trip.startDate, trip.endDate, today);
 
   return (
-    <section className="mt-6 rounded-lg border border-border bg-card" aria-label="한눈에 보기">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold">한눈에 보기</h2>
-        {countdown ? <span className="text-sm font-semibold text-primary">{countdown}</span> : null}
+    <section className="mt-6" aria-labelledby="dashboard-title">
+      <div className="overflow-hidden rounded-lg bg-primary text-on-primary dark:bg-primary-soft dark:text-text">
+        <div className="flex items-center justify-between gap-3 px-4 pt-4">
+          <h2 id="dashboard-title" className="text-sm font-semibold opacity-80">
+            한눈에 보기
+          </h2>
+          {countdown ? (
+            <span className="rounded-full bg-point px-2.5 py-1 text-sm font-bold text-on-point">{countdown}</span>
+          ) : null}
+        </div>
+        {next ? (
+          <Link href={next.href} className="mt-2 flex items-center gap-2 px-4 pb-4 text-base font-semibold break-keep hover:underline">
+            <BellRingIcon className="size-4 shrink-0 text-point" />
+            <span className="min-w-0 flex-1">{next.text}</span>
+            <ChevronRightIcon className="size-4 shrink-0 opacity-70" />
+          </Link>
+        ) : (
+          <p className="mt-2 px-4 pb-4 text-base font-semibold">지금 급한 일은 없어요</p>
+        )}
       </div>
-      <ul>
-        {rows.map(({ href, icon: Icon, label, value, alert }) => (
-          <li key={label} className="border-b border-border last:border-b-0">
-            <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-muted">
-              <Icon className="size-4 shrink-0 text-muted-foreground" />
-              <span className="w-20 shrink-0 text-sm text-muted-foreground">{label}</span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{value}</span>
-              {alert ? <span className={cn("shrink-0 text-xs font-semibold text-danger")}>{alert}</span> : null}
-              <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+
+      <ul className="mt-2 grid grid-cols-2 gap-2">
+        {tiles.map(({ href, icon: Icon, label, big, sub, progress, alert }) => (
+          <li key={label}>
+            <Link
+              href={href}
+              className="flex h-full flex-col rounded-lg border border-border bg-card p-3.5 transition-colors hover:border-primary/40"
+            >
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Icon className="size-3.5" />
+                {label}
+                {alert ? <span className="ml-auto rounded-full bg-danger px-1.5 py-0.5 text-[10px] text-white">{alert}</span> : null}
+              </span>
+              <span className="mt-2 truncate text-2xl font-bold tracking-tight tabular-nums">{big}</span>
+              <span className="mt-0.5 line-clamp-2 text-xs break-keep text-muted-foreground">{sub}</span>
+              {progress !== null ? (
+                <span className="mt-auto pt-3" aria-hidden>
+                  <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+                    <span className="block h-full rounded-full bg-point" style={{ width: `${Math.round(progress * 100)}%` }} />
+                  </span>
+                </span>
+              ) : null}
             </Link>
           </li>
         ))}

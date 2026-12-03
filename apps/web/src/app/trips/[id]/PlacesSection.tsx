@@ -34,6 +34,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGeoEnabled } from "@/components/PlaceSearch";
 import type { MapPin } from "@/components/TripMap";
+import { PlacePhoto } from "@/components/PlacePhoto";
 import { Recommendations } from "./Recommendations";
 
 /** 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
@@ -130,7 +131,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   );
 
   return (
-    <section className="mt-8">
+    <section id="places" className="mt-8 scroll-mt-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-muted-foreground">가고 싶은 곳</h2>
         <div className="flex items-center gap-2">
@@ -234,9 +235,7 @@ function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete }: Ca
         place.status === "confirmed" ? "border-primary/40 bg-accent/40" : "border-border",
       )}
     >
-      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <CategoryIcon className="size-4" aria-label={label} />
-      </span>
+      <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-16" />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
@@ -246,12 +245,22 @@ function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete }: Ca
               <CheckCircle2Icon /> 확정
             </Badge>
           ) : isTop ? (
-            <Badge variant="secondary" className="bg-accent text-primary">
+            <Badge variant="secondary" className="bg-point-soft text-point-strong">
               1위
             </Badge>
           ) : null}
         </div>
-        {place.address ? <p className="truncate text-sm text-muted-foreground">{place.address}</p> : null}
+        {place.category || place.address ? (
+          <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+            {place.category ? (
+              <>
+                <CategoryIcon className="size-3.5 shrink-0" aria-hidden />
+                <span className="shrink-0">{label}</span>
+              </>
+            ) : null}
+            {place.address ? <span className="truncate">{place.category ? "· " : ""}{place.address}</span> : null}
+          </p>
+        ) : null}
         <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
           <span>{place.addedBy.nickname}님이 올림</span>
           {place.mapUrl ? (
@@ -318,12 +327,13 @@ function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete }: Ca
 
         {place.status === "candidate" ? (
           <Button
-            variant={place.votedByMe ? "default" : "outline"}
+            variant="outline"
             size="sm"
             aria-pressed={place.votedByMe}
             aria-label={place.votedByMe ? `${place.name} 투표 취소` : `${place.name}에 투표`}
             onClick={onVote}
-            className="min-w-14"
+            // 투표한 하트는 보조색(살구)으로 채워서 "내가 고른 곳"이 바로 보이게
+            className={cn("min-w-14", place.votedByMe && "border-point bg-point text-on-point hover:bg-point/90 hover:text-on-point")}
           >
             <HeartIcon className={cn(place.votedByMe && "fill-current")} /> {place.voteCount}
           </Button>

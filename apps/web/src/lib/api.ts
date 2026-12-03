@@ -121,6 +121,8 @@ export type Place = {
   lng: number | null;
   mapUrl: string | null;
   category: PlaceCategory | null;
+  /** 장소 검색으로 올렸을 때의 Google 장소 ID. 있으면 사진을 띄운다 (placePhotoUrl) */
+  googlePlaceId: string | null;
   status: PlaceStatus;
   addedBy: Voter;
   addedByMe: boolean;
@@ -138,6 +140,7 @@ export type AddPlaceInput = {
   category?: PlaceCategory;
   lat?: number;
   lng?: number;
+  googlePlaceId?: string;
 };
 
 /** 장소 검색(Google Places를 우리 API가 대신 부름) */
@@ -206,7 +209,13 @@ export async function deletePlace(placeId: number): Promise<void> {
 export const updateTripDates = (tripId: number, startDate: string, endDate: string) =>
   apiFetch<Trip>(`/api/trips/${tripId}/dates`, { method: "PUT", body: JSON.stringify({ startDate, endDate }) });
 
-export type ItineraryPlace = Pick<Place, "id" | "name" | "address" | "localAddress" | "mapUrl" | "category" | "lat" | "lng">;
+export type ItineraryPlace = Pick<
+  Place,
+  "id" | "name" | "address" | "localAddress" | "mapUrl" | "category" | "lat" | "lng" | "googlePlaceId"
+>;
+
+/** Google 장소 사진 주소. 우리 API가 사진 주소로 보내 준다(없으면 404 → 기본 이미지). 같은 출처라 로그인 쿠키가 함께 간다 */
+export const placePhotoUrl = (googlePlaceId: string) => `/api/geo/photo/${encodeURIComponent(googlePlaceId)}`;
 
 export type ItineraryItem = {
   id: number;

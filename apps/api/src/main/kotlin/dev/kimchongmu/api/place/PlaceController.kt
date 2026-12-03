@@ -29,6 +29,9 @@ data class AddPlaceRequest(
     /** 장소 검색으로 골랐을 때의 좌표 */
     val lat: Double? = null,
     val lng: Double? = null,
+    /** 장소 검색으로 골랐을 때의 Google 장소 ID (사진을 보여줄 때 쓴다) */
+    @field:Size(max = 300)
+    val googlePlaceId: String? = null,
 )
 
 data class VoterResponse(val id: Long, val nickname: String, val avatarUrl: String?)
@@ -42,6 +45,8 @@ data class PlaceResponse(
     val lng: Double?,
     val mapUrl: String?,
     val category: String?,
+    /** 있으면 화면이 /api/geo/photo/{googlePlaceId}로 사진을 띄운다. 없으면 기본 이미지 */
+    val googlePlaceId: String?,
     val status: String,
     val addedBy: VoterResponse,
     /** 내가 올린 후보인지. 화면에서 삭제 메뉴를 보여줄지 정할 때 쓴다 (실제 권한 검사는 서버가 다시 한다) */
@@ -69,7 +74,7 @@ class PlaceController(private val service: PlaceService) {
     @PostMapping("/api/trips/{tripId}/places")
     @ResponseStatus(HttpStatus.CREATED)
     fun add(user: AuthUser, @PathVariable tripId: Long, @Valid @RequestBody req: AddPlaceRequest): PlaceResponse =
-        service.add(tripId, user.id, AddPlaceCommand(req.name, req.address, req.mapUrl, req.category, req.localAddress, req.lat, req.lng)).toResponse(user.id)
+        service.add(tripId, user.id, AddPlaceCommand(req.name, req.address, req.mapUrl, req.category, req.localAddress, req.lat, req.lng, req.googlePlaceId)).toResponse(user.id)
 
     @PutMapping("/api/places/{id}/vote")
     fun vote(user: AuthUser, @PathVariable id: Long): PlaceResponse = service.vote(id, user.id, on = true).toResponse(user.id)
@@ -100,6 +105,7 @@ private fun PlaceRow.toResponse(me: Long) = PlaceResponse(
     lng = place.lng,
     mapUrl = place.mapUrl,
     category = place.category,
+    googlePlaceId = place.googlePlaceId,
     status = place.status,
     addedBy = VoterResponse(place.addedBy, addedByNickname, null),
     addedByMe = place.addedBy == me,

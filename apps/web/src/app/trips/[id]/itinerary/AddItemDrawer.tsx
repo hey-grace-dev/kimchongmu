@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { ApiError, type Place } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { useAddItinerary } from "@/lib/itineraryQueries";
+import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PlacePhoto } from "@/components/PlacePhoto";
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,11 +20,14 @@ export function AddItemDrawer({
   tripId,
   days,
   target,
+  unscheduled = [],
   onClose,
 }: {
   tripId: number;
   days: string[];
   target: AddTarget | null;
+  /** 확정됐지만 아직 일정에 없는 장소. 날짜 줄에서 "추가"를 누르면 여기서 바로 고를 수 있다 */
+  unscheduled?: Place[];
   onClose: () => void;
 }) {
   const add = useAddItinerary(tripId);
@@ -85,11 +90,32 @@ export function AddItemDrawer({
           ) : target?.kind === "custom" ? (
             <form onSubmit={(e) => addCustom(e, target.day)}>
               <DrawerHeader>
-                <DrawerTitle>{formatDay(target.day)}에 직접 추가</DrawerTitle>
-                <DrawerDescription>공항 이동, 체크인처럼 장소 투표가 필요 없는 일정</DrawerDescription>
+                <DrawerTitle>{formatDay(target.day)}에 일정 추가</DrawerTitle>
+                <DrawerDescription>확정한 장소를 고르거나, 이동·체크인처럼 직접 적어요. 그날 맨 뒤에 들어가요.</DrawerDescription>
               </DrawerHeader>
+              {unscheduled.length > 0 ? (
+                <div className="px-4 pb-4">
+                  <p className="text-xs font-semibold text-muted-foreground">확정한 장소에서 고르기</p>
+                  <ul className="mt-2 flex max-h-56 flex-col gap-2 overflow-y-auto">
+                    {unscheduled.map((place) => (
+                      <li key={place.id}>
+                        <button
+                          type="button"
+                          disabled={add.isPending}
+                          onClick={() => addPlace(place, target.day)}
+                          className="flex w-full items-center gap-3 rounded-lg border border-border p-2 text-left hover:border-primary/40 disabled:opacity-50"
+                        >
+                          <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-10" />
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{place.name}</span>
+                          <PlusIcon className="mr-1 size-4 shrink-0 text-primary" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <div className="flex flex-col gap-2 px-4">
-                <Label htmlFor="custom-title">이름</Label>
+                <Label htmlFor="custom-title">직접 적기</Label>
                 <Input
                   id="custom-title"
                   value={title}

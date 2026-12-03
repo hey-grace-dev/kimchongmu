@@ -27,10 +27,12 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon, MapIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, itemName, type ItineraryItem } from "@/lib/api";
+import { todayIso } from "@/lib/bookings";
 import { formatDay } from "@/lib/format";
 import { useMoveItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { PlacePhoto } from "@/components/PlacePhoto";
 import { ItemDrawer } from "./ItemDrawer";
 
 /** 날짜 → 그날 일정 id (순서대로) */
@@ -58,6 +60,7 @@ export function conflictMessage(e: unknown, fallback: string) {
 
 /**
  * 날짜별 일정과 드래그 앤 드롭 (dnd-kit)
+ * - 왼쪽에 날짜가 세로로 이어지고, 각 날짜 줄 오른쪽에 그날 일정이 위에서 아래로 쌓인다.
  * - 손잡이(⋮⋮)를 끌어 같은 날 안에서 순서를 바꾸거나 다른 날로 옮긴다. 카드 나머지는 눌러서 고친다.
  *   손잡이에만 touch-action: none을 걸어, 휴대폰에서 카드 위를 밀면 화면이 그대로 스크롤된다.
  * - 끄는 동안에는 화면 속 사본(drag.columns)으로 그린다. 그사이 실시간 이벤트로 목록이 바뀌어도
@@ -79,6 +82,7 @@ export function ItineraryBoard({
   onShowRoute?: (day: string) => void;
 }) {
   const move = useMoveItinerary(tripId);
+  const today = todayIso();
   /**
    * 끄는 동안 화면에 그릴 사본.
    * droppedAt: 놓은 순간의 items. items가 이것과 달라지면(= 옮긴 결과가 목록에 들어오면) 사본 대신 saved를 쓴다.
@@ -185,6 +189,8 @@ export function ItineraryBoard({
               key={day}
               day={day}
               index={index}
+              isLast={index === days.length - 1}
+              isToday={day === today}
               ids={columns[day] ?? []}
               byId={byId}
               onOpen={setOpenId}
@@ -207,9 +213,22 @@ export function ItineraryBoard({
   );
 }
 
+/** "2027-01-10" → { md: "1.10", weekday: "일" } (왼쪽 날짜 줄에 짧게) */
+function shortDay(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return { md: `${m}.${d}`, weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] };
+}
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+/**
+ * 하루 = 한 줄. 왼쪽에 날짜(세로로 이어지는 타임라인), 오른쪽에 그날 일정이 위에서 아래로 쌓인다.
+ * 날짜 칸은 스크롤해도 그 줄 안에서 위에 붙어 있어서(sticky) 지금 보는 일정이 며칠인지 늘 보인다.
+ */
 function DayColumn({
   day,
   index,
+  isLast,
+  isToday,
   ids,
   byId,
   onOpen,
@@ -218,6 +237,8 @@ function DayColumn({
 }: {
   day: string;
   index: number;
+  isLast: boolean;
+  isToday: boolean;
   ids: number[];
   byId: Map<number, ItineraryItem>;
   onOpen: (id: number) => void;
@@ -229,38 +250,57 @@ function DayColumn({
   // 한 번에 두 칸씩 움직였다(브라우저로 확인).
   const { setNodeRef, isOver } = useDroppable({ id: dayId(day), disabled: ids.length > 0 });
   const headingId = `day-${day}`;
+  const { md, weekday } = shortDay(day);
+  const hasRoute = ids.some((id) => byId.get(id)?.place?.lat != null);
   return (
-    <section aria-labelledby={headingId}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 id={headingId} className="flex items-baseline gap-2 text-sm">
-          <span className="font-semibold">{index + 1}일차</span>
-          <span className="text-muted-foreground">{formatDay(day)}</span>
-        </h2>
-        {onShowRoute && ids.some((id) => byId.get(id)?.place?.lat != null) ? (
-          <Button variant="ghost" size="sm" className="h-7 text-primary" onClick={onShowRoute} aria-label={`${index + 1}일차 동선 지도`}>
-            <MapIcon /> 동선
-          </Button>
-        ) : null}
-      </div>
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ol
-          ref={setNodeRef}
-          className={cn("mt-2 flex min-h-14 flex-col gap-2 rounded-lg transition-colors", isOver && ids.length === 0 && "bg-accent/50")}
+    <section aria-labelledby={headingId} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3">
+      {/* 왼쪽: 날짜. 아래로 다음 날까지 선이 이어진다 */}
+      <div className="relative flex flex-col items-center">
+        {!isLast ? <span aria-hidden className="absolute top-14 -bottom-6 w-px bg-border" /> : null}
+        <h2
+          id={headingId}
+          aria-label={`${index + 1}일차 ${formatDay(day)}${isToday ? " 오늘" : ""}`}
+          className={cn(
+            "sticky top-2 z-10 flex w-full flex-col items-center rounded-lg py-1.5 leading-tight",
+            isToday ? "bg-point text-on-point" : "bg-primary-soft text-primary",
+          )}
         >
-          {ids.map((id) => {
-            const item = byId.get(id);
-            return item ? <SortableItem key={id} item={item} onOpen={() => onOpen(id)} /> : null;
-          })}
-          {ids.length === 0 ? (
-            <li className="flex h-14 items-center justify-center rounded-lg border border-dashed border-border text-xs text-muted-foreground">
-              아직 일정이 없어요
-            </li>
+          <span className="text-[11px] font-semibold">{index + 1}일차</span>
+          <span className="text-base font-bold tabular-nums">{md}</span>
+          <span className="text-[11px] opacity-80">{isToday ? "오늘" : weekday}</span>
+        </h2>
+      </div>
+
+      {/* 오른쪽: 그날 일정 (위아래로 끌어 순서 바꾸기) */}
+      {/* 빈 날은 이 칸 전체(= "이날 일정 추가" 자리)가 놓을 곳이다. 끌고 오면 색이 바뀐다 */}
+      <div ref={setNodeRef} className={cn("min-w-0 rounded-lg transition-colors", isOver && ids.length === 0 && "bg-accent")}>
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          <ol className={cn("flex flex-col gap-2", ids.length > 0 && "mb-2")}>
+            {ids.map((id) => {
+              const item = byId.get(id);
+              return item ? <SortableItem key={id} item={item} onOpen={() => onOpen(id)} /> : null;
+            })}
+            {ids.length === 0 ? (
+              <li className="sr-only">아직 일정이 없어요</li>
+            ) : null}
+          </ol>
+        </SortableContext>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={`${index + 1}일차에 일정 추가`}
+            className="flex h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary/40 hover:text-primary"
+          >
+            <PlusIcon className="size-4" /> {ids.length === 0 ? "이날 일정 추가" : "추가"}
+          </button>
+          {onShowRoute && hasRoute ? (
+            <Button variant="ghost" size="sm" className="h-11 text-primary" onClick={onShowRoute} aria-label={`${index + 1}일차 동선 지도`}>
+              <MapIcon /> 동선
+            </Button>
           ) : null}
-        </ol>
-      </SortableContext>
-      <Button variant="ghost" size="sm" className="mt-1 text-muted-foreground" onClick={onAdd}>
-        <PlusIcon /> 직접 추가
-      </Button>
+        </div>
+      </div>
     </section>
   );
 }
@@ -319,6 +359,7 @@ function ItemCard({
           <GripVerticalIcon className="size-4" />
         </span>
       )}
+      {item.place ? <PlacePhoto googlePlaceId={item.place.googlePlaceId} className="mr-1.5 size-11" /> : null}
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 py-1 text-left">
         <span className="flex items-center gap-2">
           {item.startTime ? (

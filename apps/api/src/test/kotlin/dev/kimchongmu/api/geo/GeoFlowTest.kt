@@ -45,6 +45,8 @@ class GeoFlowTest(
 
         val detailCalls = AtomicInteger()
         val searchCalls = AtomicInteger()
+        val photoNameCalls = AtomicInteger()
+        val photoUriCalls = AtomicInteger()
         val HK = PlaceInfo("hk-dimsum", "딤섬집", "홍콩 침사추이 하노이 로드 18", 22.29, 114.17, "HK", "https://maps.google.com/?cid=1", "chinese_restaurant")
     }
 
@@ -65,7 +67,19 @@ class GeoFlowTest(
 
             override fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int): List<PlaceInfo> {
                 searchCalls.incrementAndGet()
-                return listOf(PlaceInfo("peak", "빅토리아 피크", "홍콩", 22.27, 114.15, "HK", null, "tourist_attraction"))
+                return listOf(
+                    PlaceInfo("peak", "빅토리아 피크", "홍콩", 22.27, 114.15, "HK", null, "tourist_attraction", photoName = "places/peak/photos/p1"),
+                )
+            }
+
+            override fun photoName(placeId: String): String? {
+                photoNameCalls.incrementAndGet()
+                return if (placeId == HK.placeId) "places/hk-dimsum/photos/p1" else null
+            }
+
+            override fun photoUri(photoName: String, maxWidthPx: Int): String {
+                photoUriCalls.incrementAndGet()
+                return "https://lh3.googleusercontent.com/fake/${photoName.substringAfterLast('/')}-$maxWidthPx"
             }
         }
     }
@@ -139,6 +153,56 @@ class GeoFlowTest(
         assertEquals(1, searchCalls.get() - before)
         mockMvc.get("/api/geo/search?q=전") { cookie(me) }.andExpect { jsonPath("$.length()") { value(0) } }
         mockMvc.get("/api/geo/search?q=전망대").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `장소 사진 - 사진 주소로 보내고 하루 동안 다시 묻지 않으며, 사진이 없으면 404`() {
+        val me = login()
+        // 검색 결과에 들어 있던 사진 이름은 기억해 두어 사진 이름을 따로 묻지 않는다
+        mockMvc.get("/api/geo/search?q=사진 테스트") { cookie(me) }.andExpect { status { isOk() } }
+        val names = photoNameCalls.get()
+        val uris = photoUriCalls.get()
+        repeat(2) {
+            mockMvc.get("/api/geo/photo/peak") { cookie(me) }.andExpect {
+                status { isFound() }
+                header { string("Location", "https://lh3.googleusercontent.com/fake/p1-400") }
+                header { string("Cache-Control", "max-age=86400, private") }
+            }
+        }
+        assertEquals(names, photoNameCalls.get())
+        assertEquals(1, photoUriCalls.get() - uris)
+
+        // 처음 보는 장소는 사진 이름부터 가볍게 묻는다
+        mockMvc.get("/api/geo/photo/hk-dimsum") { cookie(me) }.andExpect { status { isFound() } }
+        mockMvc.get("/api/geo/photo/no-photo") { cookie(me) }.andExpect { status { isNotFound() } }
+        mockMvc.get("/api/geo/photo/peak").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `검색으로 올린 후보는 Google 장소 ID를 저장해 목록·일정에 함께 준다`() {
+        val me = login()
+        val trip = json.readValue(
+            mockMvc.post("/api/trips") {
+                cookie(me); contentType = MediaType.APPLICATION_JSON
+                content = """{"title":"사진 여행","baseCurrency":"KRW"}"""
+            }.andReturn().response.contentAsString,
+            Map::class.java,
+        )
+        mockMvc.post("/api/trips/${trip["id"]}/places") {
+            cookie(me); contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"빅토리아 피크","googlePlaceId":"peak"}"""
+        }.andExpect {
+            status { isCreated() }
+            jsonPath("$.googlePlaceId") { value("peak") }
+        }
+        mockMvc.post("/api/trips/${trip["id"]}/places") {
+            cookie(me); contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"직접 적은 곳"}"""
+        }
+        mockMvc.get("/api/trips/${trip["id"]}/places") { cookie(me) }.andExpect {
+            jsonPath("$[0].googlePlaceId") { value("peak") }
+            jsonPath("$[1].googlePlaceId") { value(null) }
+        }
     }
 
     @Test
