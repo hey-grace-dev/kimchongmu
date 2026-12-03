@@ -7,14 +7,23 @@ import { useMe } from "@/lib/expenseQueries";
 import { tripSubtitle } from "@/lib/format";
 
 /**
- * 로그인한 사람의 여행 목록. 로그인 안 했거나 여행이 없으면 아무것도 그리지 않는다.
+ * 로그인한 사람의 여행 목록. 로그인 안 했으면 아무것도 그리지 않고, 여행이 없으면 시작 안내를 보여준다.
  * 로그인을 먼저 확인하고 그때만 목록을 부른다 (로그인 안 한 방문자에게 401 오류가 쌓이지 않게).
  */
 export function MyTrips() {
   const { data: me } = useMe();
   const { data: trips } = useQuery({ queryKey: ["my-trips"], queryFn: fetchMyTrips, enabled: !!me, retry: false });
 
-  if (!trips || trips.length === 0) return null;
+  if (!trips) return null;
+  if (trips.length === 0) {
+    return (
+      <p className="mt-8 rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-text-muted">
+        아직 여행이 없어요.
+        <br />
+        새 여행을 만들거나, 받은 초대 링크로 들어와 주세요.
+      </p>
+    );
+  }
 
   return (
     <section className="mt-8">
