@@ -122,6 +122,27 @@ class ItineraryFlowTest(
     }
 
     @Test
+    fun `지도에서 찾은 새 장소는 멤버도 바로 일정에 넣고, 확정된 장소로 함께 생긴다`() {
+        val t = trip()
+        add(t, t.friend, """{"dayDate":"$DAY2","place":{"name":"스타의 거리","address":"홍콩 침사추이","lat":22.293,"lng":114.172,"googlePlaceId":"g-avenue","category":"sight"}}""")
+            .andExpect {
+                status { isCreated() }
+                jsonPath("$.dayDate") { value(DAY2) }
+                jsonPath("$.place.name") { value("스타의 거리") }
+                jsonPath("$.place.lat") { value(22.293) }
+                jsonPath("$.place.googlePlaceId") { value("g-avenue") }
+            }
+        mockMvc.get("/api/trips/${t.id}/places") { cookie(t.organizer) }.andExpect {
+            jsonPath("$[0].name") { value("스타의 거리") }
+            jsonPath("$[0].status") { value("confirmed") }
+        }
+        // 이름 없는 장소, 여행 기간 밖은 막는다 (장소도 만들어지지 않는다)
+        add(t, t.friend, """{"dayDate":"$DAY1","place":{"name":" "}}""").andExpect { status { isBadRequest() } }
+        add(t, t.friend, """{"dayDate":"2030-01-01","place":{"name":"먼 곳"}}""").andExpect { status { is4xxClientError() } }
+        mockMvc.get("/api/trips/${t.id}/places") { cookie(t.organizer) }.andExpect { jsonPath("$.length()") { value(1) } }
+    }
+
+    @Test
     fun `일정의 장소에는 좌표가 같이 온다 (동선 지도용)`() {
         val t = trip()
         addPlace(t, confirmedPlace(t, "딤섬집", ""","lat":22.29,"lng":114.17"""))

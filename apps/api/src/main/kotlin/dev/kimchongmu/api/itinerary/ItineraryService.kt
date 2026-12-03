@@ -3,6 +3,8 @@ package dev.kimchongmu.api.itinerary
 import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ConflictException
 import dev.kimchongmu.api.common.NotFoundException
+import dev.kimchongmu.api.place.AddPlaceCommand
+import dev.kimchongmu.api.place.PLACE_CATEGORIES
 import dev.kimchongmu.api.place.PlaceRepository
 import dev.kimchongmu.api.place.STATUS_CONFIRMED
 import dev.kimchongmu.api.realtime.TripEvent
@@ -15,7 +17,13 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.time.LocalTime
 
-data class AddItineraryCommand(val placeId: Long?, val title: String?, val dayDate: LocalDate)
+data class AddItineraryCommand(
+    val placeId: Long?,
+    val title: String?,
+    val dayDate: LocalDate,
+    /** 지도에서 새로 찾은 장소. 있으면 확정된 장소로 만들고 그 장소를 일정에 넣는다 */
+    val newPlace: AddPlaceCommand? = null,
+)
 
 data class ItineraryDetailsCommand(val version: Int, val startTime: LocalTime?, val memo: String?, val title: String?)
 
@@ -24,6 +32,8 @@ data class ItineraryDetailsCommand(val version: Int, val startTime: LocalTime?, 
  * - 여행 멤버면 누구나 보고 고칠 수 있다. (멤버가 아니면 404, 다른 API와 같은 규칙)
  * - 날짜는 여행 기간 안에서만. 여행 날짜가 정해지지 않았으면 일정을 넣을 수 없다(409).
  * - 장소는 "확정"된 것만, 그리고 한 번만 넣을 수 있다.
+ * - 일정 화면에서 지도로 새 장소를 찾아 넣으면, 그 장소는 투표 없이 확정된 장소로 함께 만들어진다
+ *   (직접 적는 일정처럼 멤버 누구나. 후보·투표 탭의 확정 목록에도 보인다).
  *
  * 동시 편집
  * - 같은 항목을 두 사람이 동시에 고치면 version이 다른 쪽이 409를 받는다(낙관적 잠금).
@@ -51,6 +61,28 @@ class ItineraryService(
         requireInTrip(trip, cmd.dayDate)
 
         val title = cmd.title?.trim()?.ifBlank { null }
+        val newPlace = cmd.newPlace
+        if (newPlace != null) {
+            val category = newPlace.category?.ifBlank { null }
+            if (category != null && category !in PLACE_CATEGORIES) throw BadRequestException("알 수 없는 분류예요")
+            val placeId = places.insert(
+                tripId = tripId,
+                name = newPlace.name.trim(),
+                address = newPlace.address?.trim()?.ifBlank { null },
+                localAddress = null,
+                mapUrl = null,
+                category = category,
+                addedBy = userId,
+                lat = newPlace.lat?.takeIf { it in -90.0..90.0 },
+                lng = newPlace.lng?.takeIf { it in -180.0..180.0 },
+                googlePlaceId = newPlace.googlePlaceId?.trim()?.ifBlank { null }?.take(300),
+            )
+            places.updateStatus(placeId, STATUS_CONFIRMED)
+            events.publishEvent(TripEvent.place(TripEvent.PLACE_CREATED, tripId, placeId))
+            val id = items.insertAtEnd(tripId, placeId, null, cmd.dayDate)
+            events.publishEvent(TripEvent.itinerary(TripEvent.ITINERARY_CREATED, tripId, id))
+            return items.findById(id)!!
+        }
         if (cmd.placeId != null) {
             val place = places.findById(cmd.placeId)
             if (place == null || place.tripId != tripId) throw NotFoundException("장소를 찾을 수 없어요")

@@ -239,7 +239,7 @@ function RouteMap({ routes }: { routes: Route[] }) {
 
   return (
     <div className="relative mt-3">
-      <div ref={container} className="h-80 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="일정 지도" />
+      <div ref={container} className="h-[62dvh] min-h-80 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="일정 지도" />
       {!loaded ? (
         <div className="absolute inset-0 flex items-center justify-center">
           <Spinner />

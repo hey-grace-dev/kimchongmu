@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  type AddItineraryInput,
   addItineraryItem,
   deleteItineraryItem,
   fetchItinerary,
@@ -99,10 +100,15 @@ export function useMoveItinerary(tripId: number) {
 
 export function useAddItinerary(tripId: number) {
   const { key, setItems, onSettled } = useBase(tripId);
+  const qc = useQueryClient();
   return useMutation({
     mutationKey: key,
-    mutationFn: (input: { placeId?: number; title?: string; dayDate: string }) => addItineraryItem(tripId, input),
-    onSuccess: (item) => setItems((items) => (items.some((i) => i.id === item.id) ? items : [...items, item])),
+    mutationFn: (input: AddItineraryInput) => addItineraryItem(tripId, input),
+    onSuccess: (item, input) => {
+      setItems((items) => (items.some((i) => i.id === item.id) ? items : [...items, item]));
+      // 지도에서 새 장소를 넣었으면 확정 장소 목록에도 새로 생겼다
+      if (input.place) void qc.invalidateQueries({ queryKey: ["trips", tripId, "places"] });
+    },
     onSettled,
   });
 }

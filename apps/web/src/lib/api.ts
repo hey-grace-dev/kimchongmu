@@ -240,7 +240,19 @@ export const itemName = (item: ItineraryItem) => item.place?.name ?? item.title 
 
 export const fetchItinerary = (tripId: number) => apiFetch<ItineraryItem[]>(`/api/trips/${tripId}/itinerary`);
 
-export const addItineraryItem = (tripId: number, input: { placeId?: number; title?: string; dayDate: string }) =>
+/** 지도에서 새로 찾은 장소를 바로 일정에 넣을 때. 서버가 확정된 장소로 함께 만든다 */
+export type NewItineraryPlace = {
+  name: string;
+  address?: string;
+  category?: PlaceCategory;
+  lat?: number;
+  lng?: number;
+  googlePlaceId?: string;
+};
+
+export type AddItineraryInput = { placeId?: number; title?: string; dayDate: string; place?: NewItineraryPlace };
+
+export const addItineraryItem = (tripId: number, input: AddItineraryInput) =>
   apiFetch<ItineraryItem>(`/api/trips/${tripId}/itinerary`, { method: "POST", body: JSON.stringify(input) });
 
 /** 옮기기: dayDate의 afterItemId 다음으로(null이면 맨 앞). 다른 항목 순서도 바뀌므로 일정 전체를 돌려받는다 */

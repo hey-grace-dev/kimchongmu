@@ -5,8 +5,9 @@ import { toast } from "sonner";
 import { ApiError, type Place } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { useAddItinerary } from "@/lib/itineraryQueries";
-import { PlusIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { MapIcon, PlusIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { PlacePhoto } from "@/components/PlacePhoto";
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -91,7 +92,7 @@ export function AddItemDrawer({
             <form onSubmit={(e) => addCustom(e, target.day)}>
               <DrawerHeader>
                 <DrawerTitle>{formatDay(target.day)}에 일정 추가</DrawerTitle>
-                <DrawerDescription>확정한 장소를 고르거나, 이동·체크인처럼 직접 적어요. 그날 맨 뒤에 들어가요.</DrawerDescription>
+                <DrawerDescription>확정한 장소를 고르거나, 지도에서 찾거나, 직접 적어요. 그날 맨 뒤에 들어가요.</DrawerDescription>
               </DrawerHeader>
               {unscheduled.length > 0 ? (
                 <div className="px-4 pb-4">
@@ -114,6 +115,16 @@ export function AddItemDrawer({
                   </ul>
                 </div>
               ) : null}
+              {/* 새 장소는 지도에서 찾아 바로 넣는다 (지도가 화면 가득 펼쳐진 찾기 화면으로) */}
+              <div className="px-4 pb-4">
+                <Link
+                  href={`/trips/${tripId}/itinerary/find?day=${target.day}`}
+                  onClick={done}
+                  className={buttonVariants({ variant: "outline", className: "h-11 w-full" })}
+                >
+                  <MapIcon /> 지도에서 장소 찾기
+                </Link>
+              </div>
               <div className="flex flex-col gap-2 px-4">
                 <Label htmlFor="custom-title">직접 적기</Label>
                 <Input

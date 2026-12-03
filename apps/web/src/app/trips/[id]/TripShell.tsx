@@ -103,7 +103,7 @@ function TripTabs({ tripId }: { tripId: number }) {
   const tabs = [
     { href: "/", label: "내 여행", icon: HouseIcon, also: [] as string[] },
     { href: `/trips/${tripId}`, label: "후보·투표", icon: HeartIcon, also: [`/trips/${tripId}/explore`] },
-    { href: `/trips/${tripId}/itinerary`, label: "일정", icon: CalendarDaysIcon, also: [`/trips/${tripId}/today`] },
+    { href: `/trips/${tripId}/itinerary`, label: "일정", icon: CalendarDaysIcon, also: [`/trips/${tripId}/today`, `/trips/${tripId}/itinerary/find`] },
     { href: `/trips/${tripId}/bookings`, label: "예약·할 일", icon: ClipboardCheckIcon, also: [] },
     { href: `/trips/${tripId}/settlement`, label: "정산", icon: WalletIcon, also: [] },
   ];
