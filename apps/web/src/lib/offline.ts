@@ -92,6 +92,12 @@ export function useOfflineSavedAt(tripId: number): number | null {
   );
 }
 
+/** 여행을 지우거나 나갔을 때: "휴대폰에 저장됨" 표시를 지운다 */
+export function forgetTripOffline(tripId: number) {
+  localStorage.removeItem(savedAtKey(tripId));
+  window.dispatchEvent(new Event(SAVED_EVENT));
+}
+
 /** 로그아웃할 때: 저장해 둔 화면·데이터를 지운다 (같은 휴대폰을 다른 사람이 써도 보이지 않게) */
 export async function forgetOfflineData() {
   for (const key of Object.keys(localStorage)) if (key.startsWith("kc-offline-")) localStorage.removeItem(key);

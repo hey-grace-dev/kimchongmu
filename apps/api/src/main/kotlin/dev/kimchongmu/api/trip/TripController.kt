@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -90,6 +91,16 @@ class TripController(private val service: TripService) {
     /** 여행 상세 (멤버만) */
     @GetMapping("/{id}")
     fun detail(user: AuthUser, @PathVariable id: Long): TripResponse = service.detail(id, user.id).toResponse()
+
+    /** 총무: 여행 삭제 (모두에게서 사라진다) */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun delete(user: AuthUser, @PathVariable id: Long) = service.delete(id, user.id)
+
+    /** 멤버: 여행에서 나가기 (내 목록에서만 사라진다) */
+    @DeleteMapping("/{id}/members/me")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun leave(user: AuthUser, @PathVariable id: Long) = service.leave(id, user.id)
 
     /** 총무: 여행 날짜 정하기·바꾸기 */
     @PutMapping("/{id}/dates")

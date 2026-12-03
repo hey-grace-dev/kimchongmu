@@ -93,6 +93,30 @@ class TripService(
 
     fun myTrips(userId: Long): List<TripListRow> = trips.listForUser(userId)
 
+    /** 총무: 여행을 통째로 지운다 (모든 멤버에게서 사라진다). 멤버는 403, 멤버가 아니면 404 */
+    @Transactional
+    fun delete(tripId: Long, userId: Long) {
+        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        if (role != ROLE_ORGANIZER) throw ForbiddenException("총무만 여행을 지울 수 있어요")
+        trips.delete(tripId)
+        // 보고 있던 다른 멤버 화면이 여행 정보를 다시 불러 "찾을 수 없어요"로 바뀌게
+        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+    }
+
+    /**
+     * 멤버: 여행에서 나간다 (내 여행 목록에서 사라진다).
+     * - 총무는 나갈 수 없다(400). 여행을 지우거나 그대로 둔다.
+     * - 지출에 얽혀 있으면 409. 나가면 정산이 어긋나니, 지출을 먼저 정리해야 한다.
+     */
+    @Transactional
+    fun leave(tripId: Long, userId: Long) {
+        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        if (role == ROLE_ORGANIZER) throw BadRequestException("총무는 나갈 수 없어요. 여행을 삭제해 주세요")
+        if (trips.hasExpenses(tripId, userId)) throw ConflictException("정산에 들어간 지출이 있어서 나갈 수 없어요")
+        trips.removeMember(tripId, userId)
+        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+    }
+
     /** 초대 링크 미리보기. 로그인 없이 볼 수 있으니 여행 이름·날짜·인원 정도만 보여준다. */
     fun invitePreview(code: String): InvitePreview {
         val trip = trips.findByInviteCode(code) ?: throw NotFoundException("초대 링크가 올바르지 않아요")

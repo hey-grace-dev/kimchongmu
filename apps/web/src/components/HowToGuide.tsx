@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { XIcon } from "lucide-react";
 import {
   Drawer,
+  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -25,7 +26,8 @@ const HIDDEN_KEY = "kimchongmu:guide-hidden";
 const CLOSED_KEY = "kimchongmu:guide-closed";
 
 /**
- * 김총무 사용법 (1~4단계). 화면 아래에서 올라오는 서랍. 위쪽 손잡이를 아래로 끌거나 바깥을 눌러도 닫힌다.
+ * 김총무 사용법 (1~4단계). 화면 아래에서 올라오는 서랍.
+ * 오른쪽 위 X, 바깥(어두운 곳) 누르기, 손잡이를 아래로 끌기 중 무엇으로든 닫힌다.
  * - 처음 들어오면 저절로 한 번 뜬다.
  * - "다시 보지 않기": 이 기기에서는 다시 저절로 뜨지 않는다. "닫기": 이번 방문 동안만 안 뜬다.
  * - 첫 화면 아래의 "김총무 사용법" 버튼으로 언제든 다시 볼 수 있다.
@@ -58,9 +60,15 @@ export function HowToGuide() {
     <Drawer showSwipeHandle open={open} onOpenChange={(next) => (next ? setOpen(true) : close(false))}>
       <DrawerTrigger className="text-xs text-muted-foreground underline">김총무 사용법</DrawerTrigger>
       <DrawerContent>
-        <div className="mx-auto w-full max-w-md">
+        <div className="relative mx-auto w-full max-w-md">
+          <DrawerClose
+            aria-label="닫기"
+            className="absolute top-1 right-3 flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+          >
+            <XIcon className="size-5" />
+          </DrawerClose>
           <DrawerHeader>
-            <DrawerTitle className="text-lg font-bold">김총무는 이렇게 써요</DrawerTitle>
+            <DrawerTitle className="px-10 text-lg font-bold">김총무는 이렇게 써요</DrawerTitle>
             <DrawerDescription>카톡 링크 하나로 친구들이 들어와요. 앱 설치는 필요 없어요.</DrawerDescription>
           </DrawerHeader>
 
@@ -80,13 +88,10 @@ export function HowToGuide() {
 
           {/* 아이폰 아래 홈 막대에 버튼이 가리지 않게 안전 영역만큼 띄운다 */}
           <DrawerFooter className="items-center pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <Button size="lg" className="w-full" onClick={() => close(false)}>
-              닫기
-            </Button>
             <button
               type="button"
               onClick={() => close(true)}
-              className="mt-1 px-2 py-1 text-sm text-muted-foreground underline underline-offset-4"
+              className="px-2 py-1 text-sm text-muted-foreground underline underline-offset-4"
             >
               다시 보지 않기
             </button>
