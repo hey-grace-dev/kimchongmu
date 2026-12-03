@@ -26,12 +26,12 @@ test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기"
 
   const { page } = me;
   await page.goto(`/trips/${trip.id}/itinerary`);
-  await page.getByRole("tab", { name: "동선 지도" }).click();
+  await page.getByRole("tab", { name: "지도", exact: true }).click();
 
   const route = page.getByRole("list", { name: "동선" });
   await expect(route).toBeVisible();
   await expect(route.getByRole("listitem").filter({ hasText: /km · / }).first()).toBeVisible();
-  await expect(page.getByRole("region", { name: "동선 지도" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "일정 지도" })).toBeVisible();
 
   const directions = page.getByRole("link", { name: /구글 지도로 길찾기/ });
   await expect(directions).toHaveAttribute("href", /google\.com\/maps\/dir\/\?api=1&origin=22\.295/);
@@ -44,6 +44,14 @@ test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기"
   await expect(suggestion).toHaveCount(0);
   const names = route.locator("li span.truncate");
   await expect(names).toHaveText(["숙소", "딤섬집", "트램역", "피크"]);
+
+  // 전체 보기: 날짜별 장소 목록 → 누르면 그날 동선으로 돌아온다
+  await page.getByRole("tab", { name: "전체" }).click();
+  const allDays = page.getByRole("list", { name: "날짜별 장소" });
+  await expect(allDays).toContainText("1일차");
+  await expect(allDays).toContainText("1. 숙소");
+  await allDays.getByRole("button").first().click();
+  await expect(route).toBeVisible();
 
   // 목록에서도 같은 순서 + 날짜 칸의 "동선" 버튼
   await page.getByRole("tab", { name: "목록" }).click();
