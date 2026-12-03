@@ -93,6 +93,10 @@ class TripRepository(private val jdbc: JdbcTemplate) {
         jdbc.update("UPDATE trips SET start_date = ?, end_date = ? WHERE id = ?", startDate, endDate, id)
     }
 
+    fun updateDestination(id: Long, city: String?, lat: Double?, lng: Double?, countryCode: String?) {
+        jdbc.update("UPDATE trips SET city = ?, lat = ?, lng = ?, country_code = ? WHERE id = ?", city, lat, lng, countryCode, id)
+    }
+
     fun findByInviteCode(code: String): Trip? =
         jdbc.query("SELECT * FROM trips WHERE invite_code = ?", tripMapper, code).firstOrNull()
 

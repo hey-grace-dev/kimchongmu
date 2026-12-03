@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CarTaxiFrontIcon, CloudDownloadIcon, ClockIcon, FileTextIcon, MapIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, CarTaxiFrontIcon, CloudDownloadIcon, ClockIcon, FileTextIcon, MapIcon, XIcon } from "lucide-react";
 import { itemName, type ItineraryItem } from "@/lib/api";
 import { useBookings } from "@/lib/bookingQueries";
 import { bookingTypeOf, todayIso } from "@/lib/bookings";
@@ -72,7 +72,10 @@ export function TodayView() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">{isToday ? "오늘" : "당일 모드"}</h1>
+      <Link href={`/trips/${trip.id}/itinerary`} className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+        <ArrowLeftIcon className="size-4" /> 전체 일정
+      </Link>
+      <h1 className="mt-4 text-2xl font-bold">{isToday ? "오늘" : "당일 모드"}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {trip.title} · {day ? formatDay(day) : ""}
         {isToday ? ` · 지금 ${now}` : ""}

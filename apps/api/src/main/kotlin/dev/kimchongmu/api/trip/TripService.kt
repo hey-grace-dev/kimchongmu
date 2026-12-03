@@ -91,6 +91,21 @@ class TripService(
         return detail(tripId, userId)
     }
 
+    @Transactional
+    fun updateDestination(tripId: Long, userId: Long, city: String?, lat: Double?, lng: Double?, countryCode: String?): TripDetail {
+        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        if (role != ROLE_ORGANIZER) throw ForbiddenException("총무만 바꿀 수 있어요")
+        val name = city?.trim()?.ifBlank { null }
+        // 좌표는 둘 다 있고 범위 안일 때만. 이름을 지우면 좌표·나라도 함께 지운다
+        val point = if (name != null && lat != null && lng != null && lat in -90.0..90.0 && lng in -180.0..180.0) lat to lng else null
+        trips.updateDestination(
+            tripId, name, point?.first, point?.second,
+            countryCode?.uppercase()?.takeIf { name != null && it.matches(Regex("[A-Z]{2}")) },
+        )
+        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+        return detail(tripId, userId)
+    }
+
     fun myTrips(userId: Long): List<TripListRow> = trips.listForUser(userId)
 
     /** 총무: 여행을 통째로 지운다 (모든 멤버에게서 사라진다). 멤버는 403, 멤버가 아니면 404 */

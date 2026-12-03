@@ -22,9 +22,29 @@ export function toIsoDate(date: Date): string {
  * - 고른 값은 화면에 보이지 않는 input(name="startDate"/"endDate")에도 넣어서,
  *   감싸는 <form>이 FormData로 그대로 읽을 수 있게 했다.
  */
-export function DateRangePicker({ id }: { id?: string }) {
-  const [range, setRange] = useState<DateRange | undefined>();
-  const [open, setOpen] = useState(false);
+/** "2027-01-10" → 그날 0시(휴대폰 시간)의 Date */
+function fromIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function DateRangePicker({
+  id,
+  defaultStart,
+  defaultEnd,
+  defaultOpen = false,
+}: {
+  id?: string;
+  /** 이미 정한 기간을 고칠 때 처음 보여줄 값 ("2027-01-10") */
+  defaultStart?: string | null;
+  defaultEnd?: string | null;
+  /** 처음부터 달력을 펼쳐 둘지 */
+  defaultOpen?: boolean;
+}) {
+  const [range, setRange] = useState<DateRange | undefined>(() =>
+    defaultStart && defaultEnd ? { from: fromIsoDate(defaultStart), to: fromIsoDate(defaultEnd) } : undefined,
+  );
+  const [open, setOpen] = useState(defaultOpen);
 
   const start = range?.from ? toIsoDate(range.from) : "";
   const end = range?.to ? toIsoDate(range.to) : "";

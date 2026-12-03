@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -210,5 +211,36 @@ class TripFlowTest(
         }
         // 초대 링크로 다시 들어올 수 있다
         join(leaver, trip)
+    }
+
+    @Test
+    fun `총무는 목적지를 바꿀 수 있고, 이름을 지우면 좌표·나라도 지워진다`() {
+        val organizer = loginAs("은혜")
+        val trip = createTrip(organizer)
+        val (_, member) = loginUser("친구")
+        join(member, trip)
+
+        mockMvc.put("/api/trips/${trip["id"]}/destination") {
+            cookie(organizer); contentType = MediaType.APPLICATION_JSON
+            content = """{"city":"오사카","lat":34.69,"lng":135.5,"countryCode":"jp"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.city") { value("오사카") }
+            jsonPath("$.countryCode") { value("JP") }
+            jsonPath("$.localCurrency") { value("JPY") }
+        }
+        mockMvc.put("/api/trips/${trip["id"]}/destination") {
+            cookie(member); contentType = MediaType.APPLICATION_JSON
+            content = """{"city":"도쿄"}"""
+        }.andExpect { status { isForbidden() } }
+        mockMvc.put("/api/trips/${trip["id"]}/destination") {
+            cookie(organizer); contentType = MediaType.APPLICATION_JSON
+            content = """{"city":"  "}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.city") { value(null) }
+            jsonPath("$.lat") { value(null) }
+            jsonPath("$.countryCode") { value(null) }
+        }
     }
 }
