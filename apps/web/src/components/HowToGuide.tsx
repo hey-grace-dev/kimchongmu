@@ -1,23 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { XIcon } from "lucide-react";
+import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, WalletIcon, XIcon } from "lucide-react";
+import { Character } from "@/components/brand/Brand";
 import {
   Drawer,
   DrawerClose,
   DrawerContent,
   DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
 
+// 아이콘은 여행 화면 아래 탭(후보·일정·예약·정산)과 같은 것을 써서, 들어가서도 바로 알아보게 한다
 const steps = [
-  { title: "가고 싶은 곳 올리기", body: "친구들이 장소를 올리고 투표해요." },
-  { title: "일정 짜기", body: "확정한 곳을 날짜별로 정리해요." },
-  { title: "예약 나눠 맡기", body: "누가 무엇을 예약할지 정해요." },
-  { title: "정산하기", body: "쓴 돈을 적으면 보낼 돈을 계산해 줘요." },
+  { icon: HeartIcon, title: "가고 싶은 곳 올리기", body: "친구들이 장소를 올리고 투표해요." },
+  { icon: CalendarDaysIcon, title: "일정 짜기", body: "확정한 곳을 날짜별로 정리해요." },
+  { icon: ClipboardCheckIcon, title: "예약 나눠 맡기", body: "누가 무엇을 예약할지 정해요." },
+  { icon: WalletIcon, title: "정산하기", body: "쓴 돈을 적으면 보낼 돈을 계산해 줘요." },
 ];
 
 /** "다시 보지 않기"를 누르면 이 기기에 계속 기억한다 */
@@ -60,42 +60,59 @@ export function HowToGuide() {
     <Drawer showSwipeHandle open={open} onOpenChange={(next) => (next ? setOpen(true) : close(false))}>
       <DrawerTrigger className="text-xs text-muted-foreground underline">김총무 사용법</DrawerTrigger>
       <DrawerContent>
-        <div className="relative mx-auto w-full max-w-md">
+        {/*
+          여백·글자 크기 기준 (Apple HIG 온보딩: 짧고 즐겁게 / 토스 톤: 한 화면에 강조는 하나)
+          - 좌우 24px, 덩어리 사이 28~32px, 단계 사이 20px
+          - 제목 24px 굵게, 설명 15px, 단계 제목 16px·설명 14px
+          - 위에 캐릭터를 크게 둬서 첫인상을 준다
+        */}
+        <div className="relative mx-auto w-full max-w-md px-6 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <DrawerClose
             aria-label="닫기"
-            className="absolute top-1 right-3 flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            className="absolute top-0 right-4 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
           >
-            <XIcon className="size-5" />
+            <XIcon className="size-6" />
           </DrawerClose>
-          <DrawerHeader>
-            <DrawerTitle className="px-10 text-lg font-bold">김총무는 이렇게 써요</DrawerTitle>
-            <DrawerDescription>카톡 링크 하나로 친구들이 들어와요. 앱 설치는 필요 없어요.</DrawerDescription>
-          </DrawerHeader>
 
-          <ol className="flex flex-col gap-3 p-4">
-            {steps.map((s, i) => (
-              <li key={s.title} className="flex gap-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary">
-                  {i + 1}
+          <div className="flex flex-col items-center text-center">
+            <div className="flex size-32 items-center justify-center rounded-full bg-primary-soft">
+              <Character className="w-24" />
+            </div>
+            <DrawerTitle className="mt-5 text-2xl leading-snug font-bold tracking-tight text-foreground">
+              여행 준비, 김총무가
+              <br />
+              같이 챙길게요
+            </DrawerTitle>
+            <DrawerDescription className="mt-2 text-[15px] leading-relaxed break-keep text-text-muted">
+              카톡 링크 하나로 친구들이 들어와요.
+              <br />
+              앱 설치는 필요 없어요.
+            </DrawerDescription>
+          </div>
+
+          <ol className="mt-8 flex flex-col gap-5">
+            {steps.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex items-center gap-4">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                  <Icon className="size-5" />
                 </span>
-                <div>
-                  <p className="font-semibold">{s.title}</p>
-                  <p className="text-sm text-text-muted">{s.body}</p>
+                <div className="min-w-0">
+                  <p className="text-base font-semibold">{title}</p>
+                  <p className="mt-0.5 text-sm text-text-muted">{body}</p>
                 </div>
               </li>
             ))}
           </ol>
 
-          {/* 아이폰 아래 홈 막대에 버튼이 가리지 않게 안전 영역만큼 띄운다 */}
-          <DrawerFooter className="items-center pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="mt-8 flex justify-center">
             <button
               type="button"
               onClick={() => close(true)}
-              className="px-2 py-1 text-sm text-muted-foreground underline underline-offset-4"
+              className="px-3 py-2 text-sm text-muted-foreground underline underline-offset-4"
             >
               다시 보지 않기
             </button>
-          </DrawerFooter>
+          </div>
         </div>
       </DrawerContent>
     </Drawer>
