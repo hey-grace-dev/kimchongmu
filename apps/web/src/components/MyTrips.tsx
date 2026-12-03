@@ -1,25 +1,27 @@
 "use client";
 
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { LogOutIcon, Trash2Icon } from "lucide-react";
+import { LogOutIcon, Trash2Icon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, deleteTrip, fetchMyTrips, leaveTrip, type TripSummary } from "@/lib/api";
 import { useMe } from "@/lib/expenseQueries";
 import { tripSubtitle } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { shareInvite } from "@/lib/invite";
 import { forgetTripOffline } from "@/lib/offline";
 import { tripKey } from "@/lib/tripQueries";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
 
 /**
  * 로그인한 사람의 여행 목록. 로그인 안 했으면 아무것도 그리지 않고, 여행이 없으면 시작 안내를 보여준다.
  * 로그인을 먼저 확인하고 그때만 목록을 부른다 (로그인 안 한 방문자에게 401 오류가 쌓이지 않게).
  *
- * 카톡 채팅 목록처럼 줄을 왼쪽으로 밀면 오른쪽에 빨간 버튼이 나온다.
+ * 카톡 채팅 목록처럼 줄을 왼쪽으로 밀면 오른쪽에 동그란 버튼이 나온다.
+ * - 친구 초대하기 (초대 링크 공유)
  * - 총무: 삭제 (모든 멤버에게서 사라진다)
  * - 멤버: 나가기 (내 목록에서만 사라진다. 초대 링크로 다시 들어올 수 있다)
  * 누르면 한 번 더 묻고 나서 실행한다.
@@ -53,16 +55,25 @@ export function MyTrips() {
               <SwipeRow
                 open={openId === t.id}
                 onOpenChange={(open) => setOpenId(open ? t.id : null)}
-                action={
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(t)}
-                    onFocus={() => setOpenId(t.id)}
-                    aria-label={`${t.title} ${organizer ? "삭제" : "나가기"}`}
-                    className="flex size-12 items-center justify-center rounded-full bg-danger text-white shadow-md active:scale-95"
-                  >
-                    {organizer ? <Trash2Icon className="size-5" /> : <LogOutIcon className="size-5" />}
-                  </button>
+                count={2}
+                actions={
+                  <>
+                    <SwipeAction
+                      tone="primary"
+                      onClick={() => void shareInvite(t.inviteCode, t.title)}
+                      onFocus={() => setOpenId(t.id)}
+                      aria-label={`${t.title} 친구 초대하기`}
+                    >
+                      <UserPlusIcon />
+                    </SwipeAction>
+                    <SwipeAction
+                      onClick={() => setConfirming(t)}
+                      onFocus={() => setOpenId(t.id)}
+                      aria-label={`${t.title} ${organizer ? "삭제" : "나가기"}`}
+                    >
+                      {organizer ? <Trash2Icon /> : <LogOutIcon />}
+                    </SwipeAction>
+                  </>
                 }
               >
                 <Link
@@ -85,7 +96,7 @@ export function MyTrips() {
           );
         })}
       </ul>
-      <p className="mt-2 text-center text-xs text-text-subtle">왼쪽으로 밀면 삭제할 수 있어요</p>
+      <p className="mt-2 text-center text-xs text-text-subtle">왼쪽으로 밀면 초대·삭제할 수 있어요</p>
 
       <RemoveTripDialog
         trip={confirming}
@@ -96,106 +107,6 @@ export function MyTrips() {
         }}
       />
     </section>
-  );
-}
-
-/** 카드가 왼쪽으로 밀리는 거리. 비는 자리 가운데에 동그란 버튼(48px)이 뜬다 */
-const ACTION_WIDTH = 72;
-
-/**
- * 왼쪽으로 밀면 카드가 통째로 밀리고, 오른쪽 빈자리에 동그란 버튼(action)이 떠오르는 줄.
- * 버튼은 민 만큼 점점 커지고 진해진다.
- * - 가로로 민 것만 처리하고, 세로로 움직이면 그냥 화면이 스크롤되게 둔다(touch-action: pan-y).
- * - 절반 넘게 밀고 놓으면 열리고, 덜 밀면 제자리로.
- * - 밀다가 놓았을 때나, 열린 상태에서 누르면 링크로 넘어가지 않고 닫기만 한다.
- */
-function SwipeRow({
-  open,
-  onOpenChange,
-  action,
-  children,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  action: ReactNode;
-  children: ReactNode;
-}) {
-  const [dragX, setDragX] = useState<number | null>(null);
-  const gesture = useRef<{ x: number; y: number; from: number; horizontal: boolean | null; moved: boolean } | null>(null);
-  const swallowClick = useRef(false);
-
-  const offset = dragX ?? (open ? -ACTION_WIDTH : 0);
-  // 0(안 밀림) ~ 1(다 밀림). 동그란 버튼의 크기·진하기에 쓴다
-  const progress = Math.min(1, -offset / ACTION_WIDTH);
-
-  function onPointerDown(e: PointerEvent<HTMLDivElement>) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    gesture.current = { x: e.clientX, y: e.clientY, from: open ? -ACTION_WIDTH : 0, horizontal: null, moved: false };
-  }
-
-  function onPointerMove(e: PointerEvent<HTMLDivElement>) {
-    const g = gesture.current;
-    if (!g) return;
-    const dx = e.clientX - g.x;
-    const dy = e.clientY - g.y;
-    if (g.horizontal === null) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      g.horizontal = Math.abs(dx) > Math.abs(dy);
-      if (!g.horizontal) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
-    if (!g.horizontal) return;
-    g.moved = true;
-    // 오른쪽으로는 안 밀리고, 왼쪽으로는 버튼 너비보다 조금 더(고무줄처럼)까지만
-    setDragX(Math.max(-ACTION_WIDTH * 1.25, Math.min(0, g.from + dx)));
-  }
-
-  function onPointerEnd() {
-    const g = gesture.current;
-    gesture.current = null;
-    if (!g?.moved || dragX === null) {
-      setDragX(null);
-      return;
-    }
-    swallowClick.current = true;
-    onOpenChange(dragX < -ACTION_WIDTH / 2);
-    setDragX(null);
-  }
-
-  return (
-    <div className="relative overflow-hidden">
-      {/* 카드 뒤 오른쪽 자리. 안 밀렸을 때는 투명·작게, 밀수록 커지며 나타난다 (키보드로 닿으면 줄이 열린다) */}
-      <div
-        className={cn(
-          "absolute inset-y-0 right-0 flex items-center justify-center",
-          dragX === null && "transition-[opacity,transform] duration-200",
-        )}
-        style={{ width: ACTION_WIDTH, opacity: progress, transform: `scale(${0.6 + 0.4 * progress})` }}
-      >
-        {action}
-      </div>
-      <div
-        className="relative touch-pan-y"
-        style={{
-          transform: `translateX(${offset}px)`,
-          transition: dragX === null ? "transform 200ms ease-out" : "none",
-        }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        onClickCapture={(e) => {
-          if (swallowClick.current || open) {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!swallowClick.current) onOpenChange(false);
-          }
-          swallowClick.current = false;
-        }}
-      >
-        {children}
-      </div>
-    </div>
   );
 }
 

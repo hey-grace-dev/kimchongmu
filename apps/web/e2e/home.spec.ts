@@ -10,7 +10,7 @@ test("첫 화면 - 사용법 팝업과 로그인 전후 화면", async ({ browse
   const page = await guest.newPage();
   await page.goto("/");
 
-  const guide = page.getByRole("dialog", { name: /김총무가\s*같이 챙길게요/ });
+  const guide = page.getByRole("dialog", { name: /김총무가 같이 챙길게요/ });
   await expect(guide).toBeVisible();
   await expect(guide.getByRole("listitem")).toHaveCount(4);
   await guide.getByRole("button", { name: "다시 보지 않기" }).click();

@@ -70,10 +70,11 @@ class GeoController(private val geo: GeoService) {
     /**
      * 장소 사진. 사진 주소로 보내(302) 브라우저가 Google에서 바로 받게 한다. 사진이 없으면 404 → 화면이 기본 이미지로.
      * 브라우저가 하루 동안 이 응답을 기억하므로, 같은 카드를 다시 열어도 다시 묻지 않는다.
+     * size=large면 크게 보기용 큰 사진.
      */
     @GetMapping("/api/geo/photo/{placeId}")
-    fun photo(user: AuthUser, @PathVariable placeId: String): ResponseEntity<Void> {
-        val uri = geo.photo(placeId.take(300)) ?: return ResponseEntity.notFound().build()
+    fun photo(user: AuthUser, @PathVariable placeId: String, @RequestParam(required = false) size: String?): ResponseEntity<Void> {
+        val uri = geo.photo(placeId.take(300), large = size == "large") ?: return ResponseEntity.notFound().build()
         return ResponseEntity.status(HttpStatus.FOUND)
             .location(URI.create(uri))
             .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())

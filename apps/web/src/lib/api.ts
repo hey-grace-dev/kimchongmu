@@ -63,7 +63,7 @@ export type Trip = {
   members: Member[];
 };
 
-export type TripSummary = Pick<Trip, "id" | "title" | "city" | "startDate" | "endDate" | "myRole"> & {
+export type TripSummary = Pick<Trip, "id" | "title" | "city" | "startDate" | "endDate" | "myRole" | "inviteCode"> & {
   memberCount: number;
 };
 

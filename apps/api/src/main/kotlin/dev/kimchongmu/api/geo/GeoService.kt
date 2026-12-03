@@ -57,15 +57,16 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
     }
 
     /**
-     * 장소의 대표 사진 주소 (가로 [PHOTO_WIDTH]px). 사진이 없거나 검색 기능이 꺼져 있으면 null → 화면은 기본 이미지.
+     * 장소의 대표 사진 주소 (가로 [PHOTO_WIDTH]px, large면 [PHOTO_WIDTH_LARGE]px). 사진이 없거나 검색 기능이 꺼져 있으면 null → 화면은 기본 이미지.
      * 사진 이름을 이미 알면(검색·추천에서 본 장소) 바로, 모르면 사진 칸만 가볍게 조회한다.
      */
-    fun photo(placeId: String): String? {
+    fun photo(placeId: String, large: Boolean = false): String? {
         if (!places.enabled) return null
-        return photoCache.getOrPut(placeId) {
+        val width = if (large) PHOTO_WIDTH_LARGE else PHOTO_WIDTH
+        return photoCache.getOrPut("$placeId@$width") {
             runCatching {
                 val name = photoNameCache.getOrPut(placeId) { places.photoName(placeId) }
-                name?.let { places.photoUri(it, PHOTO_WIDTH) }
+                name?.let { places.photoUri(it, width) }
             }.getOrNull()
         }
     }
@@ -122,6 +123,9 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
     companion object {
         /** 카드 썸네일용. 화면에서는 작게(최대 약 180px) 그리므로 2배 선명도면 충분 */
         const val PHOTO_WIDTH = 400
+
+        /** 사진 크게 보기(화면 가득)용 */
+        const val PHOTO_WIDTH_LARGE = 1200
 
         /** 나라 코드 → 그 나라 통화. 자바 표준 라이브러리가 나라별 통화를 안다 */
         fun currencyOf(countryCode: String?): String? =

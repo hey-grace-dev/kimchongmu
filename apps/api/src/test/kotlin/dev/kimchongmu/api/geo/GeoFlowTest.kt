@@ -172,6 +172,12 @@ class GeoFlowTest(
         assertEquals(names, photoNameCalls.get())
         assertEquals(1, photoUriCalls.get() - uris)
 
+        // 크게 보기는 큰 사진 주소로 따로
+        mockMvc.get("/api/geo/photo/peak?size=large") { cookie(me) }.andExpect {
+            status { isFound() }
+            header { string("Location", "https://lh3.googleusercontent.com/fake/p1-1200") }
+        }
+
         // 처음 보는 장소는 사진 이름부터 가볍게 묻는다
         mockMvc.get("/api/geo/photo/hk-dimsum") { cookie(me) }.andExpect { status { isFound() } }
         mockMvc.get("/api/geo/photo/no-photo") { cookie(me) }.andExpect { status { isNotFound() } }
