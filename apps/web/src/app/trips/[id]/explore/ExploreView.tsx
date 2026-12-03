@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, ExternalLinkIcon, PlusIcon, RotateCwIcon, SearchIcon } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeftIcon, CalendarPlusIcon, ExternalLinkIcon, PlusIcon, RotateCwIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 import { geoPlace, geoSearch, type GeoPlace, type Place, type PlaceCategory } from "@/lib/api";
 import { usePlaces, useAddPlace } from "@/lib/placeQueries";
+import { daysBetween, formatDay } from "@/lib/format";
+import { useAddItinerary, useItinerary } from "@/lib/itineraryQueries";
 import { categoryOf } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { distanceMeters, pinElement, useMapLibre, type LatLng } from "@/components/map/useMapLibre";
@@ -50,16 +53,40 @@ const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypt
  * - 지도에 보이는 가게·명소 이름을 눌러도 그곳을 찾아 준다.
  * - 지도를 옮기면 "이 지역에서 다시 검색"으로 그 동네에서 다시 찾는다.
  * - 이미 올린 후보는 남색 점으로 같이 보여서, 어디에 몰려 있는지 한눈에 본다.
+ *
+ * 일정 모드 (/itinerary/find?day=2027-01-10): 일정 탭의 "일정 추가 → 지도에서 장소 찾기"로 들어온다.
+ * - 고른 곳을 후보가 아니라 그날 일정 맨 뒤에 바로 넣고(서버가 확정 장소로 함께 만든다), 일정 탭으로 돌아간다.
+ * - 이미 확정된 같은 장소가 일정 밖에 있으면 그 장소를 넣는다. 투표 중인 후보는 총무가 확정해야 넣을 수 있다.
  */
 export function ExploreView() {
   const trip = useCurrentTrip();
   const geoEnabled = useGeoEnabled();
   const { data: places } = usePlaces(trip.id);
   const add = useAddPlace(trip.id);
+  const addToDay = useAddItinerary(trip.id);
+  const { data: items } = useItinerary(trip.id);
+  const router = useRouter();
+  const dayParam = useSearchParams().get("day");
+  const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
+  // 일정 모드: 여행 기간 안의 날짜일 때만
+  const day = dayParam && days.includes(dayParam) ? dayParam : null;
+  const dayLabel = day ? `${days.indexOf(day) + 1}일차 ${formatDay(day)}` : null;
 
   const container = useRef<HTMLDivElement>(null);
   const [start] = useState<LatLng | undefined>(() => (trip.lat != null && trip.lng != null ? { lat: trip.lat, lng: trip.lng } : undefined));
   const loaded = useMapLibre(container, { center: start, zoom: start ? 14 : 2 });
+
+  // 여행 목적지 좌표가 없으면(직접 적은 목적지) 이미 좌표가 있는 장소로 한 번 옮긴다.
+  // 일정 모드면 그날 일정의 마지막 장소(다음 갈 곳은 보통 그 근처), 아니면 아무 장소나
+  const recentered = useRef(false);
+  useEffect(() => {
+    if (start || recentered.current || !loaded || !places || !items) return;
+    const dayStops = day ? items.filter((i) => i.dayDate === day && i.place?.lat != null).map((i) => i.place!) : [];
+    const near = dayStops.at(-1) ?? places.find((p) => p.lat != null && p.lng != null);
+    if (near?.lat == null || near.lng == null) return;
+    recentered.current = true;
+    loaded.map.jumpTo({ center: [near.lng, near.lat], zoom: 14 });
+  }, [start, loaded, places, items, day]);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Found[]>([]);
@@ -214,8 +241,44 @@ export function ExploreView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, savedPins, results, selected]);
 
+  /** 일정 모드: 고른 곳이 이미 있는 장소인지 (같은 이름이거나 25m 안) */
+  const existing = selected
+    ? (places ?? []).find(
+        (p) => p.status !== "dropped" && (p.name === selected.name || (p.lat != null && p.lng != null && distanceMeters(p as LatLng, selected) < 25)),
+      )
+    : undefined;
+  const existingScheduled = existing ? (items ?? []).some((i) => i.place?.id === existing.id) : false;
+
+  async function addSelectedToDay() {
+    if (!selected || !day) return;
+    setAdding(true);
+    try {
+      if (existing) {
+        await addToDay.mutateAsync({ placeId: existing.id, dayDate: day });
+      } else {
+        await addToDay.mutateAsync({
+          dayDate: day,
+          place: {
+            name: selected.name,
+            address: selected.address ?? undefined,
+            category: selected.category,
+            lat: selected.lat,
+            lng: selected.lng,
+            googlePlaceId: selected.placeId ?? undefined,
+          },
+        });
+      }
+      toast.success(`${selected.name} · ${formatDay(day)} 일정에 넣었어요`);
+      router.push(`/trips/${trip.id}/itinerary`);
+    } catch {
+      toast.error("일정에 넣지 못했어요");
+      setAdding(false);
+    }
+  }
+
   async function addSelected() {
     if (!selected) return;
+    if (day) return addSelectedToDay();
     setAdding(true);
     try {
       // 현지어 주소(택시 기사용)·정확한 분류는 상세 조회에만 있다. 실패해도 검색 결과만으로 올린다
@@ -247,10 +310,10 @@ export function ExploreView() {
 
   return (
     <>
-      <Link href={`/trips/${trip.id}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-        <ArrowLeftIcon className="size-4" /> {trip.title}
+      <Link href={`/trips/${trip.id}${day ? "/itinerary" : ""}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+        <ArrowLeftIcon className="size-4" /> {day ? "일정" : trip.title}
       </Link>
-      <h1 className="mt-2 text-2xl font-bold">지도에서 찾기</h1>
+      <h1 className="mt-2 text-2xl font-bold">{dayLabel ? `${dayLabel}에 넣을 곳` : "지도에서 찾기"}</h1>
 
       {geoEnabled ? (
         <form onSubmit={onSubmit} className="mt-4 flex gap-2" role="search">
@@ -271,7 +334,7 @@ export function ExploreView() {
       )}
 
       <div className="relative mt-3">
-        <div ref={container} className="h-[55vh] min-h-72 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="장소 찾는 지도" />
+        <div ref={container} className="h-[65dvh] min-h-80 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="장소 찾는 지도" />
         {moved && geoEnabled && query.trim().length >= 2 ? (
           <Button
             size="sm"
@@ -299,10 +362,22 @@ export function ExploreView() {
                 구글 지도 <ExternalLinkIcon />
               </a>
             ) : null}
-            <Button size="sm" className="flex-1" onClick={() => void addSelected()} disabled={adding || selectedAdded}>
-              {adding ? <Spinner /> : <PlusIcon />}
-              {selectedAdded ? "이미 후보에 있어요" : "후보로 올리기"}
-            </Button>
+            {day ? (
+              <Button
+                size="sm"
+                className="flex-1"
+                onClick={() => void addSelected()}
+                disabled={adding || existingScheduled || existing?.status === "candidate"}
+              >
+                {adding ? <Spinner /> : <CalendarPlusIcon />}
+                {existingScheduled ? "이미 일정에 있어요" : existing?.status === "candidate" ? "투표 중인 후보예요" : "이날 일정에 넣기"}
+              </Button>
+            ) : (
+              <Button size="sm" className="flex-1" onClick={() => void addSelected()} disabled={adding || selectedAdded}>
+                {adding ? <Spinner /> : <PlusIcon />}
+                {selectedAdded ? "이미 후보에 있어요" : "후보로 올리기"}
+              </Button>
+            )}
           </div>
         </section>
       ) : null}

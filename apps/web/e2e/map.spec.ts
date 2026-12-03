@@ -75,3 +75,22 @@ test("지도에서 찾기 화면", async ({ browser }) => {
 
   await me.context.close();
 });
+
+/** 일정 추가 서랍의 "지도에서 장소 찾기" → 그날 일정에 넣는 모드로 지도 화면이 열린다 */
+test("일정 추가 - 지도에서 장소 찾기", async ({ browser }) => {
+  const me = await signIn(browser, "일정지도");
+  const day = isoDay(0);
+  const trip = await createTripByApi(me, { title: "일정 지도 여행", startDate: day, endDate: isoDay(1), lat: 22.29, lng: 114.17 });
+  const { page } = me;
+
+  await page.goto(`/trips/${trip.id}/itinerary`);
+  await page.getByRole("button", { name: "1일차에 일정 추가" }).click();
+  await page.getByRole("link", { name: "지도에서 장소 찾기" }).click();
+  await expect(page).toHaveURL(new RegExp(`/trips/${trip.id}/itinerary/find\\?day=${day}$`));
+  await expect(page.getByRole("heading", { name: /^1일차 .+에 넣을 곳$/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "장소 찾는 지도" })).toBeVisible();
+  await page.getByRole("link", { name: "일정" }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/trips/${trip.id}/itinerary$`));
+
+  await me.context.close();
+});

@@ -1,7 +1,9 @@
 package dev.kimchongmu.api.itinerary
 
 import dev.kimchongmu.api.auth.AuthUser
+import dev.kimchongmu.api.place.AddPlaceCommand
 import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
@@ -22,6 +24,22 @@ data class AddItineraryRequest(
     @field:Size(max = 200)
     val title: String? = null,
     val dayDate: LocalDate,
+    /** 지도에서 새로 찾은 장소를 바로 일정에 넣을 때. 확정된 장소로 함께 만들어진다 */
+    @field:Valid
+    val place: NewItineraryPlaceRequest? = null,
+)
+
+data class NewItineraryPlaceRequest(
+    @field:NotBlank(message = "장소 이름을 입력해 주세요")
+    @field:Size(max = 200)
+    val name: String,
+    @field:Size(max = 500)
+    val address: String? = null,
+    val category: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    @field:Size(max = 300)
+    val googlePlaceId: String? = null,
 )
 
 data class MoveItineraryRequest(val version: Int, val dayDate: LocalDate, val afterItemId: Long? = null)
@@ -80,7 +98,13 @@ class ItineraryController(private val service: ItineraryService) {
     @PostMapping("/api/trips/{tripId}/itinerary")
     @ResponseStatus(HttpStatus.CREATED)
     fun add(user: AuthUser, @PathVariable tripId: Long, @Valid @RequestBody req: AddItineraryRequest): ItineraryItemResponse =
-        service.add(tripId, user.id, AddItineraryCommand(req.placeId, req.title, req.dayDate)).toResponse()
+        service.add(
+            tripId, user.id,
+            AddItineraryCommand(
+                req.placeId, req.title, req.dayDate,
+                req.place?.let { AddPlaceCommand(it.name, it.address, null, it.category, lat = it.lat, lng = it.lng, googlePlaceId = it.googlePlaceId) },
+            ),
+        ).toResponse()
 
     @PutMapping("/api/itinerary/{id}/position")
     fun move(user: AuthUser, @PathVariable id: Long, @RequestBody req: MoveItineraryRequest): List<ItineraryItemResponse> =

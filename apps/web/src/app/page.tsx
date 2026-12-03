@@ -24,13 +24,16 @@ export default function Home() {
       <HomeMain />
 
       <div className="mt-4 flex flex-col items-center gap-3">
-        {/* 처음 오면 사용법(1~4단계) 팝업이 한 번 뜬다. 이 버튼으로 다시 볼 수 있다 */}
-        <HowToGuide />
+        {/* 사용법·개인정보 처리방침은 한 줄로. 처음 오면 사용법 팝업이 한 번 뜨고, 이 버튼으로 다시 볼 수 있다 */}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <HowToGuide />
+          <span aria-hidden>·</span>
+          <Link href="/privacy" className="underline">
+            개인정보 처리방침
+          </Link>
+        </div>
         {/* 웹과 API가 연결됐는지 보는 개발용 배지. 배포된 사이트(production)에서는 보이지 않는다 */}
         {process.env.NODE_ENV !== "production" ? <ApiStatus /> : null}
-        <Link href="/privacy" className="text-xs text-muted-foreground underline">
-          개인정보 처리방침
-        </Link>
       </div>
     </main>
   );
