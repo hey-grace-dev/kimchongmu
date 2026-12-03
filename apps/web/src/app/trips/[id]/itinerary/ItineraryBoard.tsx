@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -24,16 +24,24 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVerticalIcon, MapIcon, PlusIcon } from "lucide-react";
+import { GripVerticalIcon, MapIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, itemName, type ItineraryItem } from "@/lib/api";
 import { todayIso } from "@/lib/bookings";
 import { formatDay } from "@/lib/format";
-import { useMoveItinerary } from "@/lib/itineraryQueries";
+import { useDeleteItinerary, useMoveItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PlacePhoto } from "@/components/PlacePhoto";
+import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
 import { ItemDrawer } from "./ItemDrawer";
+
+/** 왼쪽으로 밀어 삭제 버튼이 보이는 카드(한 번에 하나)와 삭제. 날짜 줄을 거치지 않고 카드에 바로 준다 */
+const SwipeContext = createContext<{ swipedId: number | null; setSwipedId: (id: number | null) => void; remove: (item: ItineraryItem) => void }>({
+  swipedId: null,
+  setSwipedId: () => {},
+  remove: () => {},
+});
 
 /** 날짜 → 그날 일정 id (순서대로) */
 type Columns = Record<string, number[]>;
@@ -91,6 +99,24 @@ export function ItineraryBoard({
    */
   const [drag, setDrag] = useState<{ activeId: number; columns: Columns; droppedAt?: ItineraryItem[] } | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [swipedId, setSwipedId] = useState<number | null>(null);
+  const del = useDeleteItinerary(tripId);
+  const swipe = useMemo(
+    () => ({
+      swipedId,
+      setSwipedId,
+      remove: (item: ItineraryItem) => {
+        setSwipedId(null);
+        del.mutate(item, {
+          onSuccess: () => toast(`"${itemName(item)}"을(를) 일정에서 뺐어요`),
+          onError: () => toast.error("빼지 못했어요"),
+        });
+      },
+    }),
+    // del.mutate는 바뀌지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [swipedId],
+  );
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const saved = useMemo(() => columnsOf(items, days), [items, days]);
@@ -183,6 +209,7 @@ export function ItineraryBoard({
           },
         }}
       >
+        <SwipeContext.Provider value={swipe}>
         <div className="mt-6 flex flex-col gap-6">
           {days.map((day, index) => (
             <DayColumn
@@ -199,6 +226,7 @@ export function ItineraryBoard({
             />
           ))}
         </div>
+        </SwipeContext.Provider>
         <DragOverlay>{active ? <ItemCard item={active} lifted /> : null}</DragOverlay>
       </DndContext>
 
@@ -305,16 +333,27 @@ function DayColumn({
   );
 }
 
+/** 일정 카드 하나: 손잡이로 끌어 옮기고, 왼쪽으로 밀면 삭제 버튼이 나온다 */
 function SortableItem({ item, onOpen }: { item: ItineraryItem; onOpen: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
+  const { swipedId, setSwipedId, remove } = useContext(SwipeContext);
   return (
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && "opacity-30")}
     >
+      <SwipeRow
+        open={swipedId === item.id}
+        onOpenChange={(open) => setSwipedId(open ? item.id : null)}
+        actions={
+          <SwipeAction aria-label={`${itemName(item)} 일정에서 빼기`} onFocus={() => setSwipedId(item.id)} onClick={() => remove(item)}>
+            <Trash2Icon />
+          </SwipeAction>
+        }
+      >
       <ItemCard
         item={item}
         onOpen={onOpen}
@@ -324,6 +363,11 @@ function SortableItem({ item, onOpen }: { item: ItineraryItem; onOpen: () => voi
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
+            // 손잡이는 끌어 옮기기 전용. 밀기 줄까지 전해지지 않게 막는다
+            onPointerDown={(e) => {
+              listeners?.onPointerDown?.(e);
+              e.stopPropagation();
+            }}
             aria-label={`${itemName(item)} 옮기기`}
             className="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
           >
@@ -331,6 +375,7 @@ function SortableItem({ item, onOpen }: { item: ItineraryItem; onOpen: () => voi
           </button>
         }
       />
+      </SwipeRow>
     </li>
   );
 }
