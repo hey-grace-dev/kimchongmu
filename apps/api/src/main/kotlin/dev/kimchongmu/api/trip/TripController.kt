@@ -73,6 +73,8 @@ data class TripSummaryResponse(
     val endDate: LocalDate?,
     val myRole: String,
     val memberCount: Int,
+    /** 내 여행 목록에서 바로 친구를 초대할 수 있게 (멤버라면 누구나 여행 화면에서도 보는 코드다) */
+    val inviteCode: String,
 )
 
 @RestController
@@ -94,6 +96,7 @@ class TripController(private val service: TripService) {
         service.myTrips(user.id).map {
             TripSummaryResponse(
                 it.trip.id, it.trip.title, it.trip.city, it.trip.startDate, it.trip.endDate, it.myRole, it.memberCount,
+                it.trip.inviteCode,
             )
         }
 

@@ -35,6 +35,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useGeoEnabled } from "@/components/PlaceSearch";
 import type { MapPin } from "@/components/TripMap";
 import { PlacePhoto } from "@/components/PlacePhoto";
+import { PhotoViewer, type PhotoTarget } from "@/components/PhotoViewer";
+import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
 import { Recommendations } from "./Recommendations";
 
 /** 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
@@ -57,6 +59,9 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   // adding: 서랍이 열려 있나, drawerLoaded: 한 번이라도 열었나 (닫힐 때 애니메이션이 끊기지 않게 계속 둔다)
   const [adding, setAdding] = useState(false);
   const [drawerLoaded, setDrawerLoaded] = useState(false);
+  // 밀어서 버튼이 보이는 카드는 한 번에 하나만 / 사진 크게 보기
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [photo, setPhoto] = useState<PhotoTarget | null>(null);
   const vote = useVote(tripId);
   const status = useChangePlaceStatus(tripId);
   const del = useDeletePlace(tripId);
@@ -118,17 +123,45 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   );
   const canShowMap = pins.length > 0 || center !== undefined;
 
-  const card = (place: Place) => (
-    <PlaceCard
-      key={place.id}
-      place={place}
-      isOrganizer={isOrganizer}
-      isTop={place.status === "candidate" && topVotes > 0 && place.voteCount === topVotes}
-      onVote={() => toggleVote(place)}
-      onStatus={(action) => changeStatus(place, action)}
-      onDelete={() => remove(place)}
-    />
-  );
+  const card = (place: Place) => {
+    const body = (
+      <PlaceCard
+        place={place}
+        isOrganizer={isOrganizer}
+        isTop={place.status === "candidate" && topVotes > 0 && place.voteCount === topVotes}
+        onVote={() => toggleVote(place)}
+        onStatus={(action) => changeStatus(place, action)}
+        onDelete={() => remove(place)}
+        onOpenPhoto={() => setPhoto({ googlePlaceId: place.googlePlaceId, name: place.name, address: place.address })}
+      />
+    );
+    // 밀면 나오는 버튼: 총무는 확정 넣기·빼기, 지울 수 있는 사람은 삭제
+    const canDelete = place.status === "candidate" && (isOrganizer || place.addedByMe);
+    const close = () => setOpenId(null);
+    const actions = [
+      isOrganizer && place.status === "candidate" ? (
+        <SwipeAction key="confirm" tone="primary" aria-label={`${place.name} 확정하기`} onFocus={() => setOpenId(place.id)} onClick={() => { close(); changeStatus(place, "confirm"); }}>
+          <CheckCircle2Icon />
+        </SwipeAction>
+      ) : null,
+      isOrganizer && place.status !== "candidate" ? (
+        <SwipeAction key="reopen" tone="point" aria-label={`${place.name} ${place.status === "confirmed" ? "확정 빼기" : "다시 후보로"}`} onFocus={() => setOpenId(place.id)} onClick={() => { close(); changeStatus(place, "reopen"); }}>
+          <RotateCcwIcon />
+        </SwipeAction>
+      ) : null,
+      canDelete ? (
+        <SwipeAction key="delete" aria-label={`${place.name} 지우기`} onFocus={() => setOpenId(place.id)} onClick={() => { close(); remove(place); }}>
+          <Trash2Icon />
+        </SwipeAction>
+      ) : null,
+    ].filter(Boolean);
+    if (actions.length === 0) return <div key={place.id}>{body}</div>;
+    return (
+      <SwipeRow key={place.id} open={openId === place.id} onOpenChange={(open) => setOpenId(open ? place.id : null)} actions={actions} count={actions.length}>
+        {body}
+      </SwipeRow>
+    );
+  };
 
   return (
     <section id="places" className="mt-8 scroll-mt-4">
@@ -209,6 +242,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
       )}
 
       {geoEnabled && places ? <Recommendations tripId={tripId} places={places} /> : null}
+      <PhotoViewer target={photo} onClose={() => setPhoto(null)} />
       {drawerLoaded ? <AddPlaceDrawer tripId={tripId} bias={center} open={adding} onOpenChange={setAdding} /> : null}
     </section>
   );
@@ -221,21 +255,31 @@ type CardProps = {
   onVote: () => void;
   onStatus: (action: "confirm" | "drop" | "reopen") => void;
   onDelete: () => void;
+  /** 카드(버튼·링크 밖)를 누르면 사진 크게 보기 */
+  onOpenPhoto: () => void;
 };
 
-function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete }: CardProps) {
+function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onOpenPhoto }: CardProps) {
   const { icon: CategoryIcon, label } = categoryOf(place.category);
   const canDelete = place.status === "candidate" && (isOrganizer || place.addedByMe);
   const showMenu = isOrganizer || canDelete;
 
   return (
     <article
+      onClick={(e) => {
+        // 투표·메뉴·지도 링크를 누른 건 그대로 두고, 나머지 자리를 누르면 사진 크게 보기
+        if ((e.target as HTMLElement).closest("button, a, [role=menu]")) return;
+        onOpenPhoto();
+      }}
       className={cn(
-        "flex gap-3 rounded-lg border bg-card p-3",
-        place.status === "confirmed" ? "border-primary/40 bg-accent/40" : "border-border",
+        "flex cursor-pointer gap-3 rounded-lg border p-3",
+        // 밀기 줄 뒤 버튼이 비치지 않게 배경은 불투명하게
+        place.status === "confirmed" ? "border-primary/40 bg-[color-mix(in_oklab,var(--accent)_40%,var(--card))]" : "border-border bg-card",
       )}
     >
-      <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-16" />
+      <button type="button" onClick={onOpenPhoto} aria-label={`${place.name} 사진 크게 보기`} className="shrink-0 rounded-md">
+        <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-16" />
+      </button>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, WalletIcon, XIcon } from "lucide-react";
 import { Character } from "@/components/brand/Brand";
+import { NotificationToggle } from "@/components/NotificationToggle";
 import {
   Drawer,
   DrawerClose,
@@ -13,11 +14,12 @@ import {
 } from "@/components/ui/drawer";
 
 // 아이콘은 여행 화면 아래 탭(후보·일정·예약·정산)과 같은 것을 써서, 들어가서도 바로 알아보게 한다
+// 설명은 휴대폰에서 한 줄에 들어가게 짧게
 const steps = [
-  { icon: HeartIcon, title: "가고 싶은 곳 올리기", body: "친구들이 장소를 올리고 투표해요." },
+  { icon: HeartIcon, title: "가고 싶은 곳 올리기", body: "친구들과 장소를 올리고 투표해요." },
   { icon: CalendarDaysIcon, title: "일정 짜기", body: "확정한 곳을 날짜별로 정리해요." },
   { icon: ClipboardCheckIcon, title: "예약 나눠 맡기", body: "누가 무엇을 예약할지 정해요." },
-  { icon: WalletIcon, title: "정산하기", body: "쓴 돈을 적으면 보낼 돈을 계산해 줘요." },
+  { icon: WalletIcon, title: "정산하기", body: "쓴 돈을 적으면 나눠 계산해 줘요." },
 ];
 
 /** "다시 보지 않기"를 누르면 이 기기에 계속 기억한다 */
@@ -62,9 +64,9 @@ export function HowToGuide() {
       <DrawerContent>
         {/*
           여백·글자 크기 기준 (Apple HIG 온보딩: 짧고 즐겁게 / 토스 톤: 한 화면에 강조는 하나)
-          - 좌우 24px, 덩어리 사이 28~32px, 단계 사이 20px
-          - 제목 24px 굵게, 설명 15px, 단계 제목 16px·설명 14px
-          - 위에 캐릭터를 크게 둬서 첫인상을 준다
+          - 좌우 24px, 덩어리 사이 24px, 단계 사이 16px
+          - 제목 22px 굵게 한 줄, 설명 15px 한 줄 (줄바꿈으로 서랍이 길어져 스크롤이 생기지 않게)
+          - 캐릭터는 제목 왼쪽에 작게 붙여 높이를 아낀다
         */}
         <div className="relative mx-auto w-full max-w-md px-6 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <DrawerClose
@@ -74,23 +76,17 @@ export function HowToGuide() {
             <XIcon className="size-6" />
           </DrawerClose>
 
-          <div className="flex flex-col items-center text-center">
-            <div className="flex size-32 items-center justify-center rounded-full bg-primary-soft">
-              <Character className="w-24" />
+          <div className="flex items-center gap-4 pr-10">
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary-soft">
+              <Character className="w-11" />
             </div>
-            <DrawerTitle className="mt-5 text-2xl leading-snug font-bold tracking-tight text-foreground">
-              여행 준비, 김총무가
-              <br />
-              같이 챙길게요
-            </DrawerTitle>
-            <DrawerDescription className="mt-2 text-[15px] leading-relaxed break-keep text-text-muted">
-              카톡 링크 하나로 친구들이 들어와요.
-              <br />
-              앱 설치는 필요 없어요.
-            </DrawerDescription>
+            <div className="min-w-0">
+              <DrawerTitle className="text-[22px] leading-tight font-bold tracking-tight text-foreground">김총무가 같이 챙길게요</DrawerTitle>
+              <DrawerDescription className="mt-1 text-[15px] text-text-muted">카톡 링크 하나로, 앱 설치 없이</DrawerDescription>
+            </div>
           </div>
 
-          <ol className="mt-8 flex flex-col gap-5">
+          <ol className="mt-6 flex flex-col gap-4">
             {steps.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex items-center gap-4">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
@@ -104,7 +100,10 @@ export function HowToGuide() {
             ))}
           </ol>
 
-          <div className="mt-8 flex justify-center">
+          {/* 알림은 이 기기에서 켠다 (지원 안 하는 브라우저에선 보이지 않는다) */}
+          <NotificationToggle className="mt-4" />
+
+          <div className="mt-6 flex justify-center">
             <button
               type="button"
               onClick={() => close(true)}

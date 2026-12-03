@@ -80,6 +80,7 @@ class TripFlowTest(
             status { isOk() }
             jsonPath("$[0].title") { value("홍콩 4인 여행") }
             jsonPath("$[0].memberCount") { value(1) }
+            jsonPath("$[0].inviteCode") { value(code) }
         }
     }
 

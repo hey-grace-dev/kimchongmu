@@ -35,7 +35,7 @@ type Tile = {
 
 /**
  * 여행 첫 화면 위쪽의 "한눈에 보기" (기획서: 총무를 위한 대시보드, 남은 일이 한눈에).
- * - 맨 위 남색 띠: D-day와 "지금 할 일" 한 줄 (가장 급한 것 하나만)
+ * - 맨 위 연한 남색 띠: D-day와 "지금 할 일" 한 줄 (가장 급한 것 하나만)
  * - 아래 2×2 타일: 후보·일정·예약·정산을 큰 숫자와 진행 막대로
  * 각 탭이 이미 불러오는 목록을 그대로 쓰므로, 탭을 옮겨도 다시 불러오지 않고 실시간으로 같이 바뀐다.
  */
@@ -124,9 +124,10 @@ export function TripDashboard() {
 
   return (
     <section className="mt-6" aria-labelledby="dashboard-title">
-      <div className="overflow-hidden rounded-lg bg-primary text-on-primary dark:bg-primary-soft dark:text-text">
+      {/* 로고 남색은 너무 무거워서, 같은 계열의 연한 바탕에 글자만 남색으로 */}
+      <div className="overflow-hidden rounded-lg bg-primary-soft text-primary dark:text-text">
         <div className="flex items-center justify-between gap-3 px-4 pt-4">
-          <h2 id="dashboard-title" className="text-sm font-semibold opacity-80">
+          <h2 id="dashboard-title" className="text-sm font-semibold opacity-70">
             한눈에 보기
           </h2>
           {countdown ? (
@@ -134,8 +135,20 @@ export function TripDashboard() {
           ) : null}
         </div>
         {next ? (
-          <Link href={next.href} className="mt-2 flex items-center gap-2 px-4 pb-4 text-base font-semibold break-keep hover:underline">
-            <BellRingIcon className="size-4 shrink-0 text-point" />
+          <Link
+            href={next.href}
+            onClick={(e) => {
+              // 같은 화면 안(#places)으로 가는 링크는 주소가 이미 #places면 다시 눌러도 움직이지 않는다 → 직접 스크롤
+              const hash = next.href.split("#")[1];
+              const target = hash ? document.getElementById(hash) : null;
+              if (!target) return;
+              e.preventDefault();
+              target.scrollIntoView({ block: "start" });
+              history.replaceState(null, "", `#${hash}`);
+            }}
+            className="mt-2 flex items-center gap-2 px-4 pb-4 text-base font-semibold break-keep hover:underline"
+          >
+            <BellRingIcon className="size-4 shrink-0 text-point-strong dark:text-point" />
             <span className="min-w-0 flex-1">{next.text}</span>
             <ChevronRightIcon className="size-4 shrink-0 opacity-70" />
           </Link>

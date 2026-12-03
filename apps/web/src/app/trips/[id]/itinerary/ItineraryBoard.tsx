@@ -253,21 +253,30 @@ function DayColumn({
   const { md, weekday } = shortDay(day);
   const hasRoute = ids.some((id) => byId.get(id)?.place?.lat != null);
   return (
-    <section aria-labelledby={headingId} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3">
-      {/* 왼쪽: 날짜. 아래로 다음 날까지 선이 이어진다 */}
+    <section aria-labelledby={headingId} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3">
+      {/* 왼쪽: 날짜. 한 장 뜯어 낸 달력처럼 윗줄 색 띠(DAY n) + 아랫줄 날짜·요일. 아래로 다음 날까지 점선이 이어진다 */}
       <div className="relative flex flex-col items-center">
-        {!isLast ? <span aria-hidden className="absolute top-14 -bottom-6 w-px bg-border" /> : null}
+        {!isLast ? <span aria-hidden className="absolute top-12 -bottom-6 border-l-2 border-dotted border-border" /> : null}
         <h2
           id={headingId}
           aria-label={`${index + 1}일차 ${formatDay(day)}${isToday ? " 오늘" : ""}`}
           className={cn(
-            "sticky top-2 z-10 flex w-full flex-col items-center rounded-lg py-1.5 leading-tight",
-            isToday ? "bg-point text-on-point" : "bg-primary-soft text-primary",
+            "sticky top-2 z-10 flex w-full flex-col items-center overflow-hidden rounded-xl border bg-card leading-none shadow-sm",
+            isToday ? "border-point" : "border-border",
           )}
         >
-          <span className="text-[11px] font-semibold">{index + 1}일차</span>
-          <span className="text-base font-bold tabular-nums">{md}</span>
-          <span className="text-[11px] opacity-80">{isToday ? "오늘" : weekday}</span>
+          <span
+            className={cn(
+              "w-full py-1 text-center text-[10px] font-bold tracking-[0.08em]",
+              isToday ? "bg-point text-on-point" : "bg-primary text-on-primary dark:bg-primary-soft dark:text-primary",
+            )}
+          >
+            {isToday ? "TODAY" : `DAY ${index + 1}`}
+          </span>
+          <span className="flex items-baseline gap-0.5 py-1.5">
+            <span className={cn("text-[15px] font-extrabold tracking-tight tabular-nums", isToday ? "text-point-strong" : "text-text")}>{md}</span>
+            <span className="text-[10px] font-medium text-text-muted">{weekday}</span>
+          </span>
         </h2>
       </div>
 
