@@ -122,7 +122,7 @@ export function TodayView() {
                 key={item.id}
                 className={cn(
                   "rounded-lg border bg-card p-4",
-                  isCurrent ? "border-primary ring-2 ring-primary/30" : isNext ? "border-primary/50" : "border-border",
+                  isCurrent ? "border-point ring-2 ring-point/30" : isNext ? "border-primary/50" : "border-border",
                 )}
               >
                 <div className="flex items-center gap-2 text-sm">
@@ -131,7 +131,7 @@ export function TodayView() {
                       <ClockIcon className="size-3.5" /> {item.startTime.slice(0, 5)}
                     </span>
                   ) : null}
-                  {isCurrent ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">지금</span> : null}
+                  {isCurrent ? <span className="rounded-full bg-point px-2 py-0.5 text-xs font-semibold text-on-point">지금</span> : null}
                   {isNext ? <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-primary">다음</span> : null}
                 </div>
                 <h2 className="mt-1 text-lg font-bold">{itemName(item)}</h2>

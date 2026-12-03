@@ -167,7 +167,7 @@ function Progress({ done, total, overdue }: { done: number; total: number; overd
         aria-valuemin={0}
         aria-valuemax={100}
       >
-        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full bg-point transition-[width]" style={{ width: `${percent}%` }} />
       </div>
       {overdue > 0 ? <p className="mt-2 text-sm font-medium text-danger">마감일이 지난 일이 {overdue}개 있어요</p> : null}
     </section>

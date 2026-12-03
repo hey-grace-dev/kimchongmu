@@ -1,0 +1,39 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import character from "@/assets/brand/character.png";
+import { placePhotoUrl } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+/**
+ * 장소 사진 (정사각형 썸네일). 크기는 className으로 정한다 (예: "size-16").
+ * - Google 장소 ID가 있으면 Google 사진을 띄운다.
+ * - ID가 없거나(직접 입력한 장소) 사진이 없거나 못 불러오면 김총무 캐릭터 기본 이미지.
+ * 사진은 화면에 보일 때만 불러온다(loading="lazy"). 목록이 길어도 처음에 한꺼번에 받지 않게.
+ */
+export function PlacePhoto({ googlePlaceId, className }: { googlePlaceId?: string | null; className?: string }) {
+  // 실패한 ID를 기억한다. ID가 바뀌면(다른 장소) 다시 시도한다
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const showPhoto = !!googlePlaceId && failedId !== googlePlaceId;
+
+  return (
+    <span className={cn("relative block shrink-0 overflow-hidden rounded-md bg-primary-soft", className)}>
+      {showPhoto ? (
+        // Google 사진 주소는 매번 달라 next/image 최적화를 거치지 않는다. 주소를 남에게 흘리지 않게 referrer는 보내지 않는다
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={placePhotoUrl(googlePlaceId)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailedId(googlePlaceId)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <Image src={character} alt="" sizes="96px" className="absolute inset-0 m-auto h-auto w-[62%] opacity-90" />
+      )}
+    </span>
+  );
+}

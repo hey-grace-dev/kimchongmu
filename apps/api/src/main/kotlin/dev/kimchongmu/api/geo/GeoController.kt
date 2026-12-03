@@ -1,10 +1,15 @@
 package dev.kimchongmu.api.geo
 
 import dev.kimchongmu.api.auth.AuthUser
+import org.springframework.http.CacheControl
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.net.URI
+import java.time.Duration
 
 data class GeoStatusResponse(val enabled: Boolean)
 
@@ -29,6 +34,7 @@ data class PlaceDetailResponse(
  * - GET /api/geo/autocomplete?q=&session=&kind=city|place&lat=&lng=   입력하는 동안 추천
  * - GET /api/geo/places/{placeId}?session=       고른 장소의 상세(주소·현지어 주소·좌표·나라 통화)
  * - GET /api/geo/search?q=&lat=&lng=             지도에서 찾기: 검색어에 맞는 장소 여러 곳(지도에 핀으로)
+ * - GET /api/geo/photo/{placeId}                 장소 대표 사진 (사진 주소로 보낸다)
  * - GET /api/trips/{tripId}/recommendations      목적지 근처 가볼 만한 곳
  * 모두 로그인한 사람만 쓸 수 있다(무료 한도를 남이 쓰지 못하게).
  */
@@ -60,6 +66,19 @@ class GeoController(private val geo: GeoService) {
         @RequestParam(required = false) lat: Double?,
         @RequestParam(required = false) lng: Double?,
     ): List<PlaceDetailResponse> = geo.search(q, lat, lng).map { it.toResponse() }
+
+    /**
+     * 장소 사진. 사진 주소로 보내(302) 브라우저가 Google에서 바로 받게 한다. 사진이 없으면 404 → 화면이 기본 이미지로.
+     * 브라우저가 하루 동안 이 응답을 기억하므로, 같은 카드를 다시 열어도 다시 묻지 않는다.
+     */
+    @GetMapping("/api/geo/photo/{placeId}")
+    fun photo(user: AuthUser, @PathVariable placeId: String): ResponseEntity<Void> {
+        val uri = geo.photo(placeId.take(300)) ?: return ResponseEntity.notFound().build()
+        return ResponseEntity.status(HttpStatus.FOUND)
+            .location(URI.create(uri))
+            .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+            .build()
+    }
 
     @GetMapping("/api/trips/{tripId}/recommendations")
     fun recommendations(user: AuthUser, @PathVariable tripId: Long): List<PlaceDetailResponse> =

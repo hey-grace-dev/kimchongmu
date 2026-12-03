@@ -13,6 +13,7 @@ import { usePlaces } from "@/lib/placeQueries";
 import { useUpdateTripDates } from "@/lib/tripQueries";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { Button } from "@/components/ui/button";
+import { PlacePhoto } from "@/components/PlacePhoto";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentTrip } from "../TripContext";
@@ -28,7 +29,7 @@ const RouteView = dynamic(() => import("./RouteView").then((m) => m.RouteView), 
 /**
  * 일정 탭
  * - 위: 확정됐지만 아직 일정에 없는 장소 → 날짜를 골라 넣는다
- * - 아래: 날짜별 일정. 손잡이를 끌어 순서·날짜를 바꾸고, 누르면 시간·메모를 고친다
+ * - 아래: 왼쪽 날짜 줄 + 오른쪽 그날 일정. 손잡이를 위아래로 끌어 순서·날짜를 바꾸고, 누르면 시간·메모를 고친다
  * - 여행 날짜가 없으면: 총무는 여기서 정하고, 멤버는 안내를 본다
  */
 export function ItineraryView() {
@@ -143,7 +144,7 @@ export function ItineraryView() {
         </>
       ) : null}
 
-      <AddItemDrawer tripId={trip.id} days={days} target={addTarget} onClose={() => setAddTarget(null)} />
+      <AddItemDrawer tripId={trip.id} days={days} target={addTarget} unscheduled={unscheduled} onClose={() => setAddTarget(null)} />
     </>
   );
 }
@@ -152,6 +153,7 @@ function UnscheduledPlace({ place, onAdd }: { place: Place; onAdd: () => void })
   const { icon: Icon, label } = categoryOf(place.category);
   return (
     <li className="flex items-center gap-3 rounded-lg border border-dashed border-primary/40 bg-accent/30 px-3 py-2">
+      <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-10" />
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={label} />
       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{place.name}</span>
       <Button variant="outline" size="sm" onClick={onAdd} aria-label={`${place.name} 일정에 넣기`}>

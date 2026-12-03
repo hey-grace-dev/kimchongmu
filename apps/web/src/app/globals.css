@@ -20,6 +20,13 @@
   --palette-navy-500: #4f67c4;
   --palette-navy-900: #001850;
   --palette-navy-950: #000d30;
+  /* 살구색(코랄): 남색과 짝이 되는 따뜻한 보조색. 남색이 '정리·확정'이라면 살구색은 '설렘·지금 할 일'에 쓴다 */
+  --palette-coral-50: #fff3ed;
+  --palette-coral-100: #ffe2d4;
+  --palette-coral-300: #ffab88;
+  --palette-coral-400: #ff8a5c;
+  --palette-coral-500: #ff6b3d;
+  --palette-coral-700: #c2410c;
   --palette-gray-0: #ffffff;
   --palette-gray-50: #f8fafc;
   --palette-gray-100: #f1f5f9;
@@ -47,6 +54,16 @@
   --primary-hover: var(--palette-navy-950);
   --primary-soft: var(--palette-navy-50);
   --on-primary: var(--palette-gray-0);
+  /*
+   * 보조색(포인트). 쓰는 곳을 정해 둔다: D-day, 투표(하트)·1위, 오늘, 내 담당, 진행 막대처럼 "눈길을 끌 한 곳".
+   * 한 화면에 남색이 주인공, 살구색은 조연이다. 넓은 면적·긴 글에는 쓰지 않는다.
+   * - point: 채우는 색. 그 위 글자는 로고 남색(on-point, 6:1)
+   * - point-strong: 흰 바탕 위 글자로 쓸 때 (5.2:1)
+   */
+  --point: var(--palette-coral-500);
+  --point-soft: var(--palette-coral-50);
+  --point-strong: var(--palette-coral-700);
+  --on-point: var(--palette-navy-900);
   --danger: var(--palette-red-600); /* 4.8:1 */
   --warning: var(--palette-amber-700); /* 5.0:1 */
 
@@ -90,6 +107,9 @@
     --primary-hover: var(--palette-navy-200);
     --on-primary: var(--palette-navy-900);
     --primary-soft: #1a2550;
+    --point: var(--palette-coral-400);
+    --point-soft: #3a2124;
+    --point-strong: var(--palette-coral-300);
   }
 }
 
@@ -106,6 +126,10 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-on-primary: var(--on-primary);
+  --color-point: var(--point);
+  --color-point-soft: var(--point-soft);
+  --color-point-strong: var(--point-strong);
+  --color-on-point: var(--on-point);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
   --radius-sm: var(--radius-sm);

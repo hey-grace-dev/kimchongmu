@@ -49,15 +49,22 @@ export function AddPlaceDrawer({
   const [fields, setFields] = useState(EMPTY);
   // 검색으로 고른 장소의 좌표. 이름을 직접 고치면 다른 장소일 수 있어 지운다
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  // 검색으로 고른 장소의 Google ID (사진용). 이름을 직접 고치면 좌표처럼 지운다
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => {
     setFields((f) => ({ ...f, [key]: e.target.value }));
-    if (key === "name") setCoords(null);
+    if (key === "name") {
+      setCoords(null);
+      setGooglePlaceId(null);
+      setGooglePlaceId(null);
+    }
   };
 
   function fillFrom(p: GeoPlace) {
     setFields({ name: p.name, address: p.address ?? "", localAddress: p.localAddress ?? "", mapUrl: p.mapUrl ?? "" });
     setCategory(p.category);
     setCoords(p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null);
+    setGooglePlaceId(p.placeId);
   }
   const add = useAddPlace(tripId);
   const submitting = add.isPending;
@@ -76,6 +83,7 @@ export function AddPlaceDrawer({
         category,
         lat: coords?.lat,
         lng: coords?.lng,
+        googlePlaceId: googlePlaceId ?? undefined,
       });
       toast.success(`"${place.name}"을(를) 후보로 올렸어요`);
       setOpen(false);

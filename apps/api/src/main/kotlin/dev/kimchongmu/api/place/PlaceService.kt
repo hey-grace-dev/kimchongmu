@@ -28,6 +28,7 @@ data class AddPlaceCommand(
     val localAddress: String? = null,
     val lat: Double? = null,
     val lng: Double? = null,
+    val googlePlaceId: String? = null,
 )
 
 /**
@@ -68,6 +69,7 @@ class PlaceService(
             addedBy = userId,
             lat = cmd.lat?.takeIf { it in -90.0..90.0 },
             lng = cmd.lng?.takeIf { it in -180.0..180.0 },
+            googlePlaceId = cmd.googlePlaceId?.trim()?.ifBlank { null }?.take(300),
         )
         events.publishEvent(TripEvent.place(TripEvent.PLACE_CREATED, tripId, id))
         return row(tripId, id)

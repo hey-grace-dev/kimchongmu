@@ -37,6 +37,10 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
     private val detailCache = TtlCache<String, PlaceDetail?>(Duration.ofDays(1), 1_000)
     private val recommendCache = TtlCache<String, List<PlaceDetail>>(Duration.ofDays(1), 300)
     private val searchCache = TtlCache<String, List<PlaceDetail>>(Duration.ofDays(1), 500)
+    /** Google 장소 ID → 대표 사진 이름. 검색·추천·상세 결과에서 미리 알게 된 것을 모아 둔다 */
+    private val photoNameCache = TtlCache<String, String?>(Duration.ofDays(1), 5_000)
+    /** Google 장소 ID → 사진 주소. 사진 주소 받기는 요청마다 요금이 붙어서 하루 동안 다시 묻지 않는다 */
+    private val photoCache = TtlCache<String, String?>(Duration.ofDays(1), 5_000)
 
     val enabled: Boolean get() = places.enabled
 
@@ -53,6 +57,25 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
     }
 
     /**
+     * 장소의 대표 사진 주소 (가로 [PHOTO_WIDTH]px). 사진이 없거나 검색 기능이 꺼져 있으면 null → 화면은 기본 이미지.
+     * 사진 이름을 이미 알면(검색·추천에서 본 장소) 바로, 모르면 사진 칸만 가볍게 조회한다.
+     */
+    fun photo(placeId: String): String? {
+        if (!places.enabled) return null
+        return photoCache.getOrPut(placeId) {
+            runCatching {
+                val name = photoNameCache.getOrPut(placeId) { places.photoName(placeId) }
+                name?.let { places.photoUri(it, PHOTO_WIDTH) }
+            }.getOrNull()
+        }
+    }
+
+    /** 결과에 들어 있던 사진 이름을 기억해 둔다 (나중에 사진을 띄울 때 한 번 덜 묻게) */
+    private fun remember(infos: List<PlaceInfo>) {
+        infos.forEach { info -> info.photoName?.let { name -> photoNameCache.getOrPut(info.placeId) { name } } }
+    }
+
+    /**
      * 지도에서 찾기: 검색어에 맞는 장소 여러 곳(최대 15)을 좌표와 함께. 지도 가운데(lat, lng) 근처를 먼저 보여준다.
      * 같은 검색어·같은 동네(좌표를 소수 둘째 자리, 약 1km로 반올림)는 하루 동안 다시 묻지 않는다.
      */
@@ -63,7 +86,7 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
         val near = if (lat != null && lng != null && lat in -90.0..90.0 && lng in -180.0..180.0) lat to lng else null
         val key = "$q|${near?.let { "%.2f,%.2f".format(Locale.ROOT, it.first, it.second) }}"
         return searchCache.getOrPut(key) {
-            places.searchText(q, near?.first, near?.second, 15).map { info ->
+            places.searchText(q, near?.first, near?.second, 15).also(::remember).map { info ->
                 PlaceDetail(info, localAddress = null, currency = currencyOf(info.countryCode), category = categoryOf(info.primaryType))
             }
         }
@@ -77,7 +100,7 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
         val city = trip.city?.takeIf { it.isNotBlank() } ?: return emptyList()
         val key = "$city|${trip.lat}|${trip.lng}"
         return recommendCache.getOrPut(key) {
-            places.searchText("$city 가볼 만한 곳", trip.lat, trip.lng, 12).map { info ->
+            places.searchText("$city 가볼 만한 곳", trip.lat, trip.lng, 12).also(::remember).map { info ->
                 PlaceDetail(info, localAddress = null, currency = currencyOf(info.countryCode), category = categoryOf(info.primaryType))
             }
         }
@@ -85,6 +108,7 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
 
     private fun load(placeId: String, sessionToken: String?): PlaceDetail? {
         val info = places.details(placeId, sessionToken, "ko") ?: return null
+        remember(listOf(info))
         val language = localLanguage(info.countryCode)
         // 현지어 주소는 같은 장소를 그 나라 말로 한 번 더 조회한다 (세션 밖이라 별도 요청: 주소만 받는 가벼운 등급)
         val local = language?.let { runCatching { places.details(placeId, null, it)?.address }.getOrNull() }
@@ -96,6 +120,9 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
     }
 
     companion object {
+        /** 카드 썸네일용. 화면에서는 작게(최대 약 180px) 그리므로 2배 선명도면 충분 */
+        const val PHOTO_WIDTH = 400
+
         /** 나라 코드 → 그 나라 통화. 자바 표준 라이브러리가 나라별 통화를 안다 */
         fun currencyOf(countryCode: String?): String? =
             countryCode?.let { runCatching { Currency.getInstance(Locale.of("", it)).currencyCode }.getOrNull() }

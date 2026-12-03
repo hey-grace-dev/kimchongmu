@@ -7,6 +7,7 @@ import { fetchRecommendations, type GeoPlace, type Place } from "@/lib/api";
 import { categoryOf } from "@/lib/places";
 import { useAddPlace } from "@/lib/placeQueries";
 import { Button } from "@/components/ui/button";
+import { PlacePhoto } from "@/components/PlacePhoto";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const recommendationsKey = (tripId: number) => ["trips", tripId, "recommendations"] as const;
@@ -42,6 +43,7 @@ export function Recommendations({ tripId, places }: { tripId: number; places: Pl
         category: r.category,
         lat: r.lat ?? undefined,
         lng: r.lng ?? undefined,
+        googlePlaceId: r.placeId,
       });
       toast.success(`"${r.name}"을(를) 후보로 올렸어요`);
     } catch {
@@ -57,25 +59,26 @@ export function Recommendations({ tripId, places }: { tripId: number; places: Pl
       </h3>
       <ul className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1">
         {isLoading
-          ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-40 shrink-0 rounded-lg" />)
+          ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-48 w-44 shrink-0 rounded-lg" />)
           : list.map((r) => {
               const { icon: Icon, label } = categoryOf(r.category);
               return (
-                <li key={r.placeId} className="flex w-44 shrink-0 flex-col justify-between gap-2 rounded-lg border border-border bg-card p-3">
-                  <div className="min-w-0">
+                <li key={r.placeId} className="flex w-44 shrink-0 flex-col justify-between gap-2 overflow-hidden rounded-lg border border-border bg-card pb-3">
+                  <PlacePhoto googlePlaceId={r.placeId} className="h-24 w-full rounded-none" />
+                  <div className="min-w-0 px-3">
                     <p className="line-clamp-2 text-sm font-semibold">{r.name}</p>
                     <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                       <Icon className="size-3" /> {label}
                     </p>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => void addOne(r)} disabled={add.isPending}>
+                  <Button variant="outline" size="sm" className="mx-3" onClick={() => void addOne(r)} disabled={add.isPending}>
                     <PlusIcon /> 후보로
                   </Button>
                 </li>
               );
             })}
       </ul>
-      <p className="mt-1 text-right text-[10px] text-muted-foreground">Google 제공</p>
+      <p className="mt-1 text-right text-[10px] text-muted-foreground">장소·사진 Google 제공</p>
     </section>
   );
 }

@@ -228,6 +228,7 @@ export function ExploreView() {
         category: detail?.category ?? selected.category,
         lat: selected.lat,
         lng: selected.lng,
+        googlePlaceId: selected.placeId ?? undefined,
       });
       toast.success(`"${place.name}"을(를) 후보로 올렸어요`);
     } catch {
