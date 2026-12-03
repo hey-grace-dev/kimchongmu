@@ -209,6 +209,12 @@ export async function deletePlace(placeId: number): Promise<void> {
 export const updateTripDates = (tripId: number, startDate: string, endDate: string) =>
   apiFetch<Trip>(`/api/trips/${tripId}/dates`, { method: "PUT", body: JSON.stringify({ startDate, endDate }) });
 
+/** 목적지 바꾸기. 검색으로 고르면 좌표·나라도, 직접 적으면 이름만. city를 비우면 목적지가 지워진다 */
+export const updateTripDestination = (
+  tripId: number,
+  input: { city?: string; lat?: number; lng?: number; countryCode?: string },
+) => apiFetch<Trip>(`/api/trips/${tripId}/destination`, { method: "PUT", body: JSON.stringify(input) });
+
 export type ItineraryPlace = Pick<
   Place,
   "id" | "name" | "address" | "localAddress" | "mapUrl" | "category" | "lat" | "lng" | "googlePlaceId"

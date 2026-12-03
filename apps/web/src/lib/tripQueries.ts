@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchTrip, updateTripDates } from "@/lib/api";
+import { fetchTrip, updateTripDates, updateTripDestination } from "@/lib/api";
 
 /**
  * ["trip", id]로 따로 둔다. ["trips", id]로 하면 키가 앞에서부터 일치하는 것을 모두 고르는 규칙 때문에
@@ -27,5 +27,18 @@ export function useUpdateTripDates(tripId: number) {
     mutationFn: ({ startDate, endDate }: { startDate: string; endDate: string }) =>
       updateTripDates(tripId, startDate, endDate),
     onSuccess: (trip) => qc.setQueryData(tripKey(tripId), trip),
+  });
+}
+
+/** 총무: 목적지 바꾸기. 바뀐 목적지에 맞는 추천 장소도 다시 불러온다 */
+export function useUpdateTripDestination(tripId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: tripKey(tripId),
+    mutationFn: (input: Parameters<typeof updateTripDestination>[1]) => updateTripDestination(tripId, input),
+    onSuccess: (trip) => {
+      qc.setQueryData(tripKey(tripId), trip);
+      void qc.invalidateQueries({ queryKey: ["trips", tripId, "recommendations"] });
+    },
   });
 }

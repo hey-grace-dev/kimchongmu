@@ -37,6 +37,15 @@ data class CreateTripRequest(
 
 data class UpdateTripDatesRequest(val startDate: LocalDate, val endDate: LocalDate)
 
+/** 목적지 바꾸기. 검색으로 고르면 좌표·나라도 함께, 직접 적으면 이름만 (좌표·나라는 지운다) */
+data class UpdateTripDestinationRequest(
+    @field:Size(max = 100)
+    val city: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val countryCode: String? = null,
+)
+
 data class MemberResponse(val id: Long, val nickname: String, val avatarUrl: String?, val role: String)
 
 data class TripResponse(
@@ -106,6 +115,11 @@ class TripController(private val service: TripService) {
     @PutMapping("/{id}/dates")
     fun updateDates(user: AuthUser, @PathVariable id: Long, @RequestBody req: UpdateTripDatesRequest): TripResponse =
         service.updateDates(id, user.id, req.startDate, req.endDate).toResponse()
+
+    /** 총무: 목적지 바꾸기 (추천 장소·지도 가운데가 따라 바뀐다) */
+    @PutMapping("/{id}/destination")
+    fun updateDestination(user: AuthUser, @PathVariable id: Long, @Valid @RequestBody req: UpdateTripDestinationRequest): TripResponse =
+        service.updateDestination(id, user.id, req.city, req.lat, req.lng, req.countryCode).toResponse()
 }
 
 private fun TripDetail.toResponse() = TripResponse(
