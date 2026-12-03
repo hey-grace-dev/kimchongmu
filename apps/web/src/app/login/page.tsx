@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { KakaoLoginButton } from "@/components/KakaoLoginButton";
+import { Character, Wordmark } from "@/components/brand/Brand";
 
 export const metadata: Metadata = { title: "로그인" };
 
@@ -22,10 +23,11 @@ type SearchParams = PageProps<"/login">["searchParams"];
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-14 pb-[calc(2rem+env(safe-area-inset-bottom))]">
-      <Link href="/" className="text-sm font-semibold text-primary">
-        김총무
+      <Link href="/" className="self-start" aria-label="김총무 처음으로">
+        <Wordmark className="h-7" priority />
       </Link>
-      <h1 className="mt-2 text-3xl leading-tight font-bold">
+      <Character className="mt-10 w-32" priority />
+      <h1 className="mt-6 text-3xl leading-tight font-bold">
         카카오 계정으로
         <br />
         바로 시작해요

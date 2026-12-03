@@ -4,7 +4,7 @@ import { use, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SearchXIcon, SunIcon, WalletIcon } from "lucide-react";
+import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, SunIcon, WalletIcon } from "lucide-react";
 import { ApiError, fetchBookings, fetchItinerary, fetchMe, fetchPlaces, fetchSettlement } from "@/lib/api";
 import { bookingsKey, useBookings } from "@/lib/bookingQueries";
 import { settlementKey } from "@/lib/expenseQueries";
@@ -15,6 +15,7 @@ import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Character } from "@/components/brand/Brand";
 import { TripProvider } from "./TripContext";
 
 /**
@@ -136,7 +137,7 @@ function TripTabs({ tripId }: { tripId: number }) {
 function TripMessage({ title, body }: { title: string; body: string }) {
   return (
     <div className="mt-16 flex flex-col items-center text-center">
-      <SearchXIcon className="size-10 text-muted-foreground" />
+      <Character className="w-24" />
       <p className="mt-4 font-semibold">{title}</p>
       <p className="mt-1 text-sm text-muted-foreground">{body}</p>
       <Link href="/" className="mt-6 text-sm font-semibold text-primary">

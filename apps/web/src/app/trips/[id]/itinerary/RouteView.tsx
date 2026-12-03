@@ -15,7 +15,7 @@ import { conflictMessage } from "./ItineraryBoard";
 
 type Stop = LatLng & { item: ItineraryItem; name: string };
 
-const ROUTE_COLOR = "#059669";
+const ROUTE_COLOR = "#001850";
 
 /** 그날 일정 중 지도에 찍을 수 있는 것(좌표가 있는 장소)만, 순서대로 */
 function stopsOf(items: ItineraryItem[], day: string): { stops: Stop[]; missing: number } {

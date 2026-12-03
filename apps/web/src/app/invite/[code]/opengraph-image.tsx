@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { formatDateRange } from "@/lib/format";
 import { getInvite } from "./data";
@@ -8,7 +10,7 @@ export const contentType = "image/png";
 export const alt = "김총무 여행 초대";
 
 // 디자인 토큰(globals.css)과 같은 색. 이미지 안에서는 CSS 변수를 못 써서 값을 직접 적는다.
-const colors = { bg: "#ecfdf7", primary: "#059669", text: "#0f172a", muted: "#475569" }; // mint-50, mint-600, gray-900, gray-600
+const colors = { bg: "#e8edfb", primary: "#001850", text: "#0f172a", muted: "#475569" }; // navy-100, navy-900(로고), gray-900, gray-600
 
 /**
  * 초대 링크(/invite/코드)를 카톡에 올리면 보이는 미리보기 이미지.
@@ -23,7 +25,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
   const line2 = invite ? [invite.city, dates].filter(Boolean).join(" · ") : "단체 여행, 링크 하나로 정리";
   const line3 = invite ? `${invite.organizerNickname}님이 초대했어요 · ${invite.memberCount}명 참여 중` : "";
 
-  const font = await loadKoreanFont(`김총무${title}${line2}${line3}`);
+  const [font, character] = await Promise.all([loadKoreanFont(`김총무${title}${line2}${line3}`), loadCharacter()]);
 
   return new ImageResponse(
     (
@@ -41,7 +43,12 @@ export default async function Image({ params }: { params: Promise<{ code: string
         }}
       >
         <div style={{ display: "flex", fontSize: 36, fontWeight: 700, color: colors.primary }}>김총무</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        {/* 오른쪽 위에 김총무 캐릭터 (파일을 못 읽으면 글자만) */}
+        {character ? (
+          // eslint-disable-next-line jsx-a11y/alt-text
+          <img src={character} width={300} height={262} style={{ position: "absolute", top: 56, right: 72 }} />
+        ) : null}
+        <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 760 }}>
           <div style={{ display: "flex", fontSize: 76, fontWeight: 700, lineHeight: 1.2 }}>{title}</div>
           {line2 ? <div style={{ display: "flex", fontSize: 40, color: colors.muted }}>{line2}</div> : null}
         </div>
@@ -53,6 +60,16 @@ export default async function Image({ params }: { params: Promise<{ code: string
       fonts: font ? [{ name: "NotoSansKR", data: font, weight: 700, style: "normal" }] : undefined,
     },
   );
+}
+
+/** 캐릭터 그림(public/icons/character-360.png)을 이미지 안에 넣을 수 있는 data 주소로 */
+async function loadCharacter(): Promise<string | null> {
+  try {
+    const png = await readFile(join(process.cwd(), "public/icons/character-360.png"));
+    return `data:image/png;base64,${png.toString("base64")}`;
+  } catch {
+    return null;
+  }
 }
 
 /**

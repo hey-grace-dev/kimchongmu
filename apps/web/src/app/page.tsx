@@ -4,6 +4,7 @@ import { PlusIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { MyTrips } from "@/components/MyTrips";
 import { UserBar } from "@/components/UserBar";
+import { Character, Wordmark } from "@/components/brand/Brand";
 
 const steps = [
   { title: "후보 모으기", body: "가고 싶은 곳을 다 같이 올리고 투표해요." },
@@ -15,16 +16,21 @@ const steps = [
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
-      <UserBar />
-      <p className="mt-6 text-sm font-semibold text-primary">김총무</p>
-      <h1 className="mt-2 text-3xl leading-tight font-bold">
+      {/* 맨 위: 왼쪽 글자 로고, 오른쪽 로그인 상태 */}
+      <div className="flex items-center justify-between gap-3">
+        <Wordmark className="h-7" priority />
+        <UserBar />
+      </div>
+      <h1 className="mt-8 text-3xl leading-tight font-bold break-keep">
         단체 여행,
         <br />
         카톡 링크 하나로 정리
       </h1>
-      <p className="mt-3 text-text-muted">
-        앱 설치 없이 친구들이 들어와 투표하고, 총무는 남은 일만 챙기면 돼요.
-      </p>
+      {/* 설명 옆에 깃발 든 캐릭터. 제목은 한 줄을 다 쓰게 두고(좁은 휴대폰에서 줄이 안 깨지게) 설명 옆에 놓는다 */}
+      <div className="mt-3 flex items-center gap-3">
+        <p className="flex-1 text-text-muted">앱 설치 없이 친구들이 들어와 투표하고, 총무는 남은 일만 챙기면 돼요.</p>
+        <Character className="w-24 shrink-0" priority />
+      </div>
 
       <ol className="mt-8 flex flex-col gap-3">
         {steps.map((s, i) => (

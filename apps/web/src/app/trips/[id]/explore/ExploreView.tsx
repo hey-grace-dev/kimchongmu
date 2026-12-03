@@ -27,8 +27,8 @@ type Found = {
   mapUrl: string | null;
 };
 
-const RESULT_COLOR = "#e11d48"; // 검색 결과: 진한 분홍 (이미 올린 후보의 민트색과 구분)
-const SAVED_COLORS = { confirmed: "#059669", candidate: "#34d399" };
+const RESULT_COLOR = "#e11d48"; // 검색 결과: 진한 분홍 (이미 올린 후보의 남색과 구분)
+const SAVED_COLORS = { confirmed: "#001850", candidate: "#7b8fd8" };
 
 const fromGeo = (p: GeoPlace): Found | null =>
   p.lat == null || p.lng == null
@@ -49,7 +49,7 @@ const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypt
  * - 검색하면 지도 가운데 근처의 결과가 번호 핀으로 찍힌다. 핀이나 아래 목록을 누르면 카드가 뜨고, 바로 후보로 올린다.
  * - 지도에 보이는 가게·명소 이름을 눌러도 그곳을 찾아 준다.
  * - 지도를 옮기면 "이 지역에서 다시 검색"으로 그 동네에서 다시 찾는다.
- * - 이미 올린 후보는 민트색 점으로 같이 보여서, 어디에 몰려 있는지 한눈에 본다.
+ * - 이미 올린 후보는 남색 점으로 같이 보여서, 어디에 몰려 있는지 한눈에 본다.
  */
 export function ExploreView() {
   const trip = useCurrentTrip();
@@ -177,7 +177,7 @@ export function ExploreView() {
     };
   }, [loaded, searchedNear]);
 
-  // 핀: 이미 올린 후보(민트 점) + 검색 결과(번호 핀). 고른 곳은 크게
+  // 핀: 이미 올린 후보(남색 점) + 검색 결과(번호 핀). 고른 곳은 크게
   const savedPins = useMemo(
     () => (places ?? []).filter((p) => p.status !== "dropped" && p.lat != null && p.lng != null),
     [places],
@@ -284,7 +284,7 @@ export function ExploreView() {
         ) : null}
         {!loaded ? <div className="absolute inset-0 flex items-center justify-center"><Spinner /></div> : null}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">지도의 가게·명소 이름을 눌러도 찾아줘요. 민트색 점은 이미 올린 후보예요.</p>
+      <p className="mt-1 text-xs text-muted-foreground">지도의 가게·명소 이름을 눌러도 찾아줘요. 남색 점은 이미 올린 후보예요.</p>
       {notice ? <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
       {selected ? (

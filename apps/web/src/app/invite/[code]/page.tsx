@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Wordmark } from "@/components/brand/Brand";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/invite/[code]">):
 export default function InvitePage({ params, searchParams }: PageProps<"/invite/[code]">) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-14 pb-[calc(2rem+env(safe-area-inset-bottom))]">
-      <p className="text-sm font-semibold text-primary">김총무</p>
+      <Wordmark className="h-7" priority />
       {/* 주소 값(params)과 API 결과는 요청 때 정해지므로 Suspense 안에서 불러온다 */}
       <Suspense
         fallback={

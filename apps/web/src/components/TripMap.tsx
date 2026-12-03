@@ -8,11 +8,11 @@ export type MapPin = {
   name: string;
   lat: number;
   lng: number;
-  /** confirmed: 진한 민트, candidate: 연한 민트, recommended: 회색 */
+  /** confirmed: 남색, candidate: 연한 남색, recommended: 회색 */
   tone: "confirmed" | "candidate" | "recommended";
 };
 
-const COLORS = { confirmed: "#059669", candidate: "#34d399", recommended: "#94a3b8" };
+const COLORS = { confirmed: "#001850", candidate: "#7b8fd8", recommended: "#94a3b8" };
 
 /**
  * 여행 지도: 목적지 근처에 후보 장소를 핀으로 보여준다.
