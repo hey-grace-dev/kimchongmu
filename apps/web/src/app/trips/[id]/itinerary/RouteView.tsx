@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FootprintsIcon, NavigationIcon, ShuffleIcon, TrainFrontIcon } from "lucide-react";
 import { toast } from "sonner";
 import { itemName, type ItineraryItem } from "@/lib/api";
@@ -15,7 +15,14 @@ import { conflictMessage } from "./ItineraryBoard";
 
 type Stop = LatLng & { item: ItineraryItem; name: string };
 
-const ROUTE_COLOR = "#001850";
+/** 날짜별 색. 1일차는 로고 남색, 2일차는 살구색, 그다음은 서로 잘 구분되는 진한 색. 흰 글씨가 잘 보이게 진하게 고른다 */
+const DAY_COLORS = ["#001850", "#e8582a", "#0f8a7e", "#7c3aed", "#c2410c", "#be185d", "#0369a1", "#4d7c0f"];
+const dayColor = (index: number) => DAY_COLORS[index % DAY_COLORS.length];
+
+/** "전체" 보기 */
+const ALL = "all";
+
+type Route = { color: string; stops: Stop[]; label: string };
 
 /** 그날 일정 중 지도에 찍을 수 있는 것(좌표가 있는 장소)만, 순서대로 */
 function stopsOf(items: ItineraryItem[], day: string): { stops: Stop[]; missing: number } {
@@ -68,40 +75,43 @@ function localToday(): string {
 }
 
 /**
- * 동선 지도: 하루 일정을 순서대로 번호 핀 + 선으로 잇고, 구간별 거리·도보 시간을 보여준다.
+ * 일정 지도
+ * - 전체: 여행 모든 날의 일정을 날짜별 색으로 한 지도에. 핀 번호는 그날 안의 순서. 날짜를 누르면 그날만 본다
+ * - 하루: 그날 일정을 순서대로 번호 핀 + 선으로 잇고, 구간별 거리·도보 시간을 보여준다.
  * - 선은 장소 사이를 곧게 이은 것(실제 길은 아님). 실제 길과 대중교통은 "구글 지도로 길찾기"로 연다.
  * - 더 짧은 순서가 있으면 제안하고, 누르면 그 순서로 바꾼다.
  */
 export function RouteView({ tripId, days, items, initialDay }: { tripId: number; days: string[]; items: ItineraryItem[]; initialDay?: string }) {
+  // 처음: "동선"을 눌러 들어왔으면 그날, 여행 중이면 오늘, 아니면 전체
   const [day, setDay] = useState(() => {
     if (initialDay && days.includes(initialDay)) return initialDay;
     const today = localToday();
     if (days.includes(today)) return today;
-    return days.find((d) => items.some((i) => i.dayDate === d && i.place?.lat != null)) ?? days[0];
+    return ALL;
   });
-  const { stops, missing } = useMemo(() => stopsOf(items, day), [items, day]);
+  const routes = useMemo(
+    () => days.map((d, i) => ({ day: d, index: i, color: dayColor(i), label: `${i + 1}일차`, ...stopsOf(items, d) })),
+    [items, days],
+  );
+  const current = day === ALL ? null : routes.find((r) => r.day === day);
+  // 지도가 렌더마다 다시 맞춰지지 않게, 고른 날이나 일정이 바뀔 때만 새로 만든다
+  const shown = useMemo(() => (current ? [current] : routes.filter((r) => r.stops.length > 0)), [current, routes]);
+  const missing = current ? current.missing : routes.reduce((sum, r) => sum + r.missing, 0);
 
   return (
     <div className="mt-4">
       <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="날짜 고르기">
-        {days.map((d, i) => (
-          <button
-            key={d}
-            type="button"
-            role="tab"
-            aria-selected={d === day}
-            onClick={() => setDay(d)}
-            className={cn(
-              "shrink-0 rounded-full border px-3 py-1.5 text-sm",
-              d === day ? "border-primary bg-accent font-semibold text-primary" : "border-border text-muted-foreground hover:bg-muted",
-            )}
-          >
-            {i + 1}일차 <span className="text-xs">{formatDay(d)}</span>
-          </button>
+        <DayChip selected={day === ALL} onClick={() => setDay(ALL)}>
+          전체
+        </DayChip>
+        {routes.map((r) => (
+          <DayChip key={r.day} selected={r.day === day} color={r.color} onClick={() => setDay(r.day)}>
+            {r.label} <span className="text-xs">{formatDay(r.day)}</span>
+          </DayChip>
         ))}
       </div>
 
-      <RouteMap stops={stops} />
+      <RouteMap routes={shown} />
 
       {missing > 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
@@ -109,68 +119,127 @@ export function RouteView({ tripId, days, items, initialDay }: { tripId: number;
         </p>
       ) : null}
 
-      {stops.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-4 rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          이날은 지도에 찍을 장소가 없어요.
+          {current ? "이날은" : "아직"} 지도에 찍을 장소가 없어요.
           <br />
           검색으로 올린 장소를 일정에 넣으면 동선이 그려져요.
         </p>
-      ) : (
+      ) : current ? (
         <>
-          <Legs stops={stops} />
-          <RouteActions tripId={tripId} day={day} stops={stops} items={items} />
+          <Legs stops={current.stops} color={current.color} />
+          <RouteActions tripId={tripId} day={current.day} stops={current.stops} items={items} />
         </>
+      ) : (
+        <AllDays routes={shown} onPick={setDay} />
       )}
     </div>
   );
 }
 
-function RouteMap({ stops }: { stops: Stop[] }) {
+function DayChip({ selected, color, onClick, children }: { selected: boolean; color?: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onClick}
+      className={cn(
+        "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm",
+        selected ? "border-primary bg-accent font-semibold text-primary" : "border-border text-muted-foreground hover:bg-muted",
+      )}
+    >
+      {color ? <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden /> : null}
+      {children}
+    </button>
+  );
+}
+
+/** 전체 보기 아래: 날짜별 장소를 색 점과 함께 한 줄씩. 날짜를 누르면 그날 동선으로 */
+function AllDays({ routes, onPick }: { routes: (Route & { day: string })[]; onPick: (day: string) => void }) {
+  return (
+    <ul className="mt-4 flex flex-col gap-2" aria-label="날짜별 장소">
+      {routes.map((r) => (
+        <li key={r.day}>
+          <button
+            type="button"
+            onClick={() => onPick(r.day)}
+            className="flex w-full items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-left hover:bg-muted"
+          >
+            <span className="mt-1 size-3 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="text-sm font-semibold">
+                {r.label} <span className="font-normal text-muted-foreground">{formatDay(r.day)} · {r.stops.length}곳</span>
+              </span>
+              <span className="mt-0.5 block text-xs break-keep text-muted-foreground">
+                {r.stops.map((s, i) => `${i + 1}. ${s.name}`).join("  ")}
+              </span>
+            </span>
+            <span className="shrink-0 self-center text-xs text-primary">동선 보기</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RouteMap({ routes }: { routes: Route[] }) {
   const container = useRef<HTMLDivElement>(null);
-  const [start] = useState(() => (stops[0] ? { lat: stops[0].lat, lng: stops[0].lng } : undefined));
+  const [start] = useState(() => {
+    const first = routes.find((r) => r.stops.length > 0)?.stops[0];
+    return first ? { lat: first.lat, lng: first.lng } : undefined;
+  });
   const loaded = useMapLibre(container, { center: start, zoom: 13 });
 
   useEffect(() => {
     if (!loaded) return;
     const { lib, map } = loaded;
-    // 선: 장소를 순서대로 이은 GeoJSON 선 하나. 처음이면 만들고, 그다음부터는 데이터만 바꾼다
-    const line = {
-      type: "Feature" as const,
-      properties: {},
-      geometry: { type: "LineString" as const, coordinates: stops.map((s) => [s.lng, s.lat]) },
+    // 선: 날짜마다 장소를 순서대로 이은 선. 색은 각 선의 color 값으로. 처음이면 만들고, 그다음부터는 데이터만 바꾼다
+    const lines = {
+      type: "FeatureCollection" as const,
+      features: routes.map((r) => ({
+        type: "Feature" as const,
+        properties: { color: r.color },
+        geometry: { type: "LineString" as const, coordinates: r.stops.map((s) => [s.lng, s.lat]) },
+      })),
     };
     const source = map.getSource("route") as import("maplibre-gl").GeoJSONSource | undefined;
-    if (source) source.setData(line);
+    if (source) source.setData(lines);
     else {
-      map.addSource("route", { type: "geojson", data: line });
+      map.addSource("route", { type: "geojson", data: lines });
       map.addLayer({
         id: "route-line",
         type: "line",
         source: "route",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": ROUTE_COLOR, "line-width": 4, "line-opacity": 0.8, "line-dasharray": [1.5, 1.5] },
+        paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.8, "line-dasharray": [1.5, 1.5] },
       });
     }
 
-    const markers = stops.map((s, i) =>
-      new lib.Marker({ element: pinElement({ label: String(i + 1), color: ROUTE_COLOR, size: 26, ariaLabel: `${i + 1}. ${s.name}` }) })
-        .setLngLat([s.lng, s.lat])
-        .setPopup(new lib.Popup({ offset: 16, closeButton: false }).setText(`${i + 1}. ${s.name}`))
-        .addTo(map),
+    const several = routes.length > 1;
+    const markers = routes.flatMap((r) =>
+      r.stops.map((s, i) => {
+        const text = several ? `${r.label} ${i + 1}. ${s.name}` : `${i + 1}. ${s.name}`;
+        return new lib.Marker({ element: pinElement({ label: String(i + 1), color: r.color, size: 26, ariaLabel: text }) })
+          .setLngLat([s.lng, s.lat])
+          .setPopup(new lib.Popup({ offset: 16, closeButton: false }).setText(text))
+          .addTo(map);
+      }),
     );
 
-    if (stops.length === 1) map.easeTo({ center: [stops[0].lng, stops[0].lat], zoom: 15 });
-    else if (stops.length > 1) {
+    const all = routes.flatMap((r) => r.stops);
+    if (all.length === 1) map.easeTo({ center: [all[0].lng, all[0].lat], zoom: 15 });
+    else if (all.length > 1) {
       const bounds = new lib.LngLatBounds();
-      stops.forEach((s) => bounds.extend([s.lng, s.lat]));
+      all.forEach((s) => bounds.extend([s.lng, s.lat]));
       map.fitBounds(bounds, { padding: { top: 48, left: 48, right: 56, bottom: 72 }, maxZoom: 16 });
     }
     return () => markers.forEach((m) => m.remove());
-  }, [loaded, stops]);
+  }, [loaded, routes]);
 
   return (
     <div className="relative mt-3">
-      <div ref={container} className="h-80 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="동선 지도" />
+      <div ref={container} className="h-80 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="일정 지도" />
       {!loaded ? (
         <div className="absolute inset-0 flex items-center justify-center">
           <Spinner />
@@ -181,7 +250,7 @@ function RouteMap({ stops }: { stops: Stop[] }) {
 }
 
 /** 장소 목록과 그 사이 구간(거리·도보 시간) */
-function Legs({ stops }: { stops: Stop[] }) {
+function Legs({ stops, color }: { stops: Stop[]; color: string }) {
   const total = pathLength(stops);
   return (
     <ol className="mt-4 flex flex-col" aria-label="동선">
@@ -192,7 +261,7 @@ function Legs({ stops }: { stops: Stop[] }) {
         return (
           <li key={s.item.id}>
             <div className="flex items-center gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: ROUTE_COLOR }}>
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: color }}>
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name}</span>
