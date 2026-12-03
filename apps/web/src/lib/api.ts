@@ -90,6 +90,18 @@ export const fetchMyTrips = () => apiFetch<TripSummary[]>("/api/trips");
 
 export const fetchTrip = (id: string | number) => apiFetch<Trip>(`/api/trips/${id}`);
 
+/** 총무: 여행 삭제 (모든 멤버에게서 사라진다). 응답 본문이 없어서(204) 직접 부른다 */
+export async function deleteTrip(tripId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/trips/${tripId}`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/trips/${tripId} failed: ${res.status}`);
+}
+
+/** 멤버: 여행에서 나가기 (내 목록에서만 사라진다). 지출에 얽혀 있으면 409 */
+export async function leaveTrip(tripId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/trips/${tripId}/members/me`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/trips/${tripId}/members/me failed: ${res.status}`);
+}
+
 export const joinInvite = (code: string) =>
   apiFetch<{ tripId: number }>(`/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
 

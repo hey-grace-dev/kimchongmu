@@ -132,4 +132,47 @@ class TripRepository(private val jdbc: JdbcTemplate) {
             { rs, n -> TripListRow(tripMapper.mapRow(rs, n)!!, rs.getString("my_role"), rs.getInt("member_count")) },
             userId,
         )
+
+    /**
+     * 여행을 통째로 지운다. 후보·투표·일정·예약·지출·준비물·멤버는 DB가 함께 지운다(ON DELETE CASCADE).
+     * 바우처 파일 내용(stored_files)은 키로만 이어져 있어 함께 지워지지 않으니 먼저 직접 지운다.
+     */
+    fun delete(tripId: Long) {
+        jdbc.update(
+            """
+            DELETE FROM stored_files WHERE file_key IN (
+                SELECT a.file_key FROM attachments a JOIN bookings b ON b.id = a.booking_id WHERE b.trip_id = ?
+            )
+            """.trimIndent(),
+            tripId,
+        )
+        jdbc.update("DELETE FROM trips WHERE id = ?", tripId)
+    }
+
+    /** 이 사람이 이 여행의 지출에 얽혀 있는지 (낸 사람이거나 나눠 낼 사람). 있으면 나가면 정산이 어긋난다 */
+    fun hasExpenses(tripId: Long, userId: Long): Boolean =
+        jdbc.queryForObject(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM expenses e
+                WHERE e.trip_id = ?
+                  AND (e.payer_id = ? OR EXISTS (SELECT 1 FROM expense_shares s WHERE s.expense_id = e.id AND s.user_id = ?))
+            )
+            """.trimIndent(),
+            Boolean::class.java,
+            tripId, userId, userId,
+        )!!
+
+    /**
+     * 멤버가 여행에서 나간다. 이 사람의 흔적 중 남기면 어색한 것만 정리한다.
+     * - 투표는 지운다 (나간 사람 표가 계속 세지지 않게)
+     * - 맡은 예약은 담당자 없음으로 (예약 자체는 남긴다)
+     * - 개인 준비물은 지운다 (공용 준비물·올린 후보는 남긴다)
+     */
+    fun removeMember(tripId: Long, userId: Long) {
+        jdbc.update("DELETE FROM votes WHERE user_id = ? AND place_id IN (SELECT id FROM places WHERE trip_id = ?)", userId, tripId)
+        jdbc.update("UPDATE bookings SET assignee_id = NULL WHERE trip_id = ? AND assignee_id = ?", tripId, userId)
+        jdbc.update("DELETE FROM checklist_items WHERE trip_id = ? AND owner_id = ?", tripId, userId)
+        jdbc.update("DELETE FROM trip_members WHERE trip_id = ? AND user_id = ?", tripId, userId)
+    }
 }

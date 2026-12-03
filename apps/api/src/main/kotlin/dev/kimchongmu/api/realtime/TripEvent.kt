@@ -14,7 +14,7 @@ data class TripEvent(val tripId: Long, val type: String, val data: Map<String, A
         const val ITINERARY_CREATED = "itinerary.created"
         const val ITINERARY_UPDATED = "itinerary.updated" // 시간·메모, 옮기기(다른 항목 순서도 바뀜)
         const val ITINERARY_DELETED = "itinerary.deleted"
-        const val TRIP_UPDATED = "trip.updated" // 여행 날짜
+        const val TRIP_UPDATED = "trip.updated" // 여행 날짜, 여행 삭제, 멤버 나감
         const val BOOKING_CREATED = "booking.created"
         const val BOOKING_UPDATED = "booking.updated" // 내용 고치기, 완료·되돌리기
         const val BOOKING_DELETED = "booking.deleted"

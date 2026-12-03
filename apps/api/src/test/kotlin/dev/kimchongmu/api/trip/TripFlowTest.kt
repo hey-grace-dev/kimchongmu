@@ -11,7 +11,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.testcontainers.containers.PostgreSQLContainer
@@ -30,6 +32,7 @@ class TripFlowTest(
     @Autowired private val users: UserRepository,
     @Autowired private val tokens: SessionTokens,
     @Autowired private val json: ObjectMapper,
+    @Autowired private val jdbc: JdbcTemplate,
 ) {
     companion object {
         @Container
@@ -39,9 +42,16 @@ class TripFlowTest(
     }
 
     /** 사용자를 하나 만들고, 그 사람으로 로그인된 쿠키를 돌려준다 */
-    private fun loginAs(nickname: String): Cookie {
+    private fun loginAs(nickname: String): Cookie = loginUser(nickname).second
+
+    /** 사용자 id와 로그인 쿠키를 같이 돌려준다 (지출에 사람을 넣을 때 id가 필요하다) */
+    private fun loginUser(nickname: String): Pair<Long, Cookie> {
         val user = users.upsertByKakaoId("k-${UUID.randomUUID()}", nickname, null)
-        return Cookie(SESSION_COOKIE, tokens.issue(user.id))
+        return user.id to Cookie(SESSION_COOKIE, tokens.issue(user.id))
+    }
+
+    private fun join(cookie: Cookie, trip: Map<*, *>) {
+        mockMvc.post("/api/invites/${trip["inviteCode"]}/join") { cookie(cookie) }.andExpect { status { isOk() } }
     }
 
     private fun createTrip(cookie: Cookie, body: String = """{"title":"홍콩 4인 여행","city":"홍콩","startDate":"2027-01-10","endDate":"2027-01-13","baseCurrency":"HKD"}"""): Map<*, *> {
@@ -136,5 +146,69 @@ class TripFlowTest(
         mockMvc.get("/api/invites/NOPE1234").andExpect { status { isNotFound() } }
         val code = createTrip(loginAs("은혜"))["inviteCode"]
         mockMvc.post("/api/invites/$code/join").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `총무가 여행을 삭제하면 모두에게서 사라지고 바우처 파일 내용도 지워진다`() {
+        val organizer = loginAs("은혜")
+        val friend = loginAs("친구")
+        val trip = createTrip(organizer)
+        val id = (trip["id"] as Number).toLong()
+        join(friend, trip)
+
+        // 바우처 파일이 하나 있는 예약 (파일 내용은 stored_files에 따로 저장된다)
+        val ownerId = jdbc.queryForObject("SELECT created_by FROM trips WHERE id = ?", Long::class.java, id)!!
+        val bookingId = jdbc.queryForObject(
+            "INSERT INTO bookings (trip_id, title, type, created_by) VALUES (?, '호텔', 'stay', ?) RETURNING id",
+            Long::class.java, id, ownerId,
+        )!!
+        val key = "test-${UUID.randomUUID()}"
+        jdbc.update("INSERT INTO stored_files (file_key, content, size_bytes) VALUES (?, ?, 3)", key, byteArrayOf(1, 2, 3))
+        jdbc.update(
+            "INSERT INTO attachments (booking_id, file_key, file_name, mime, uploaded_by) VALUES (?, ?, 'v.pdf', 'application/pdf', ?)",
+            bookingId, key, ownerId,
+        )
+
+        // 멤버는 지울 수 없다
+        mockMvc.delete("/api/trips/$id") { cookie(friend) }.andExpect { status { isForbidden() } }
+
+        mockMvc.delete("/api/trips/$id") { cookie(organizer) }.andExpect { status { isNoContent() } }
+        mockMvc.get("/api/trips/$id") { cookie(organizer) }.andExpect { status { isNotFound() } }
+        mockMvc.get("/api/trips/$id") { cookie(friend) }.andExpect { status { isNotFound() } }
+        mockMvc.get("/api/trips") { cookie(friend) }.andExpect { jsonPath("$.length()") { value(0) } }
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM stored_files WHERE file_key = ?", Int::class.java, key))
+        // 이미 없는 여행을 또 지우면 404
+        mockMvc.delete("/api/trips/$id") { cookie(organizer) }.andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `멤버는 여행에서 나갈 수 있고, 총무나 지출에 얽힌 멤버는 나갈 수 없다`() {
+        val (organizerId, organizer) = loginUser("은혜")
+        val (_, leaver) = loginUser("나갈 친구")
+        val (payerId, payer) = loginUser("돈 낸 친구")
+        val trip = createTrip(organizer)
+        val id = (trip["id"] as Number).toLong()
+        join(leaver, trip)
+        join(payer, trip)
+
+        // 돈 낸 친구가 낸 지출 (총무와 나눔)
+        mockMvc.post("/api/trips/$id/expenses") {
+            cookie(payer)
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"title":"택시","amount":100,"currency":"HKD","rateToBase":1,"payerId":$payerId,"participantIds":[$payerId,$organizerId]}"""
+        }.andExpect { status { isCreated() } }
+
+        mockMvc.delete("/api/trips/$id/members/me") { cookie(organizer) }.andExpect { status { isBadRequest() } }
+        mockMvc.delete("/api/trips/$id/members/me") { cookie(payer) }.andExpect { status { isConflict() } }
+
+        mockMvc.delete("/api/trips/$id/members/me") { cookie(leaver) }.andExpect { status { isNoContent() } }
+        mockMvc.get("/api/trips") { cookie(leaver) }.andExpect { jsonPath("$.length()") { value(0) } }
+        mockMvc.get("/api/trips/$id") { cookie(leaver) }.andExpect { status { isNotFound() } }
+        mockMvc.get("/api/trips/$id") { cookie(organizer) }.andExpect {
+            status { isOk() }
+            jsonPath("$.members.length()") { value(2) }
+        }
+        // 초대 링크로 다시 들어올 수 있다
+        join(leaver, trip)
     }
 }
