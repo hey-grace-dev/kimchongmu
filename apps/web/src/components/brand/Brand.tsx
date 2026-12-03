@@ -2,18 +2,16 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 import character from "@/assets/brand/character.png";
 import wordmark from "@/assets/brand/wordmark.png";
-import wordmarkDark from "@/assets/brand/wordmark-dark.png";
 
 /**
  * 김총무 글자 로고 (KimChongMu).
- * 어두운 화면에서는 남색 글자가 안 보이니 색을 맞바꾼 그림으로 바꿔 보여준다(휴대폰 설정을 따름).
+ * 지금은 밝은 화면용 로고 하나만 쓴다. 어두운 화면용 로고는 따로 받으면 그때 바꿔 끼운다.
  * 키는 className의 h-*로 정한다. 너비는 비율대로 따라온다.
  */
 export function Wordmark({ className, priority }: { className?: string; priority?: boolean }) {
   return (
     <span className={cn("inline-flex h-7", className)}>
-      <Image src={wordmark} alt="김총무" priority={priority} className="h-full w-auto dark:hidden" />
-      <Image src={wordmarkDark} alt="김총무" priority={priority} className="hidden h-full w-auto dark:block" />
+      <Image src={wordmark} alt="김총무" priority={priority} className="h-full w-auto" />
     </span>
   );
 }
