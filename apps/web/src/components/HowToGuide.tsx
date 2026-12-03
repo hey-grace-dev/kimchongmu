@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Dialog } from "@base-ui/react/dialog";
 import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer";
 
 const steps = [
   { title: "후보 모으기", body: "가고 싶은 곳을 다 같이 올리고 투표해요." },
@@ -17,7 +25,7 @@ const HIDDEN_KEY = "kimchongmu:guide-hidden";
 const CLOSED_KEY = "kimchongmu:guide-closed";
 
 /**
- * 김총무 사용법 팝업 (1~4단계).
+ * 김총무 사용법 (1~4단계). 화면 아래에서 올라오는 서랍. 위쪽 손잡이를 아래로 끌거나 바깥을 눌러도 닫힌다.
  * - 처음 들어오면 저절로 한 번 뜬다.
  * - "다시 보지 않기": 이 기기에서는 다시 저절로 뜨지 않는다. "닫기": 이번 방문 동안만 안 뜬다.
  * - 첫 화면 아래의 "김총무 사용법" 버튼으로 언제든 다시 볼 수 있다.
@@ -47,17 +55,16 @@ export function HowToGuide() {
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => (next ? setOpen(true) : close(false))}>
-      <Dialog.Trigger className="text-xs text-muted-foreground underline">김총무 사용법</Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-lg bg-surface p-5 shadow-xl transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-          <Dialog.Title className="text-lg font-bold">김총무는 이렇게 써요</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-text-muted">
-            카톡 링크 하나로 친구들이 들어와요. 앱 설치는 필요 없어요.
-          </Dialog.Description>
+    <Drawer showSwipeHandle open={open} onOpenChange={(next) => (next ? setOpen(true) : close(false))}>
+      <DrawerTrigger className="text-xs text-muted-foreground underline">김총무 사용법</DrawerTrigger>
+      <DrawerContent>
+        <div className="mx-auto w-full max-w-md">
+          <DrawerHeader>
+            <DrawerTitle className="text-lg font-bold">김총무는 이렇게 써요</DrawerTitle>
+            <DrawerDescription>카톡 링크 하나로 친구들이 들어와요. 앱 설치는 필요 없어요.</DrawerDescription>
+          </DrawerHeader>
 
-          <ol className="mt-4 flex flex-col gap-3">
+          <ol className="flex flex-col gap-3 p-4">
             {steps.map((s, i) => (
               <li key={s.title} className="flex gap-3">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary">
@@ -71,14 +78,17 @@ export function HowToGuide() {
             ))}
           </ol>
 
-          <div className="mt-6 grid grid-cols-2 gap-2">
-            <Button variant="outline" onClick={() => close(true)}>
+          {/* 아이폰 아래 홈 막대에 버튼이 가리지 않게 안전 영역만큼 띄운다 */}
+          <DrawerFooter className="grid grid-cols-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <Button variant="outline" size="lg" onClick={() => close(true)}>
               다시 보지 않기
             </Button>
-            <Button onClick={() => close(false)}>닫기</Button>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+            <Button size="lg" onClick={() => close(false)}>
+              닫기
+            </Button>
+          </DrawerFooter>
+        </div>
+      </DrawerContent>
+    </Drawer>
   );
 }
