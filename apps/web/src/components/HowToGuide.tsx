@@ -13,10 +13,10 @@ import {
 } from "@/components/ui/drawer";
 
 const steps = [
-  { title: "후보 모으기", body: "가고 싶은 곳을 다 같이 올리고 투표해요." },
-  { title: "결정하고 일정으로", body: "총무가 확정하면 날짜별 일정으로 넘어가요." },
-  { title: "예약은 나눠서", body: "누가 뭘 예약했는지, 바우처까지 한곳에." },
-  { title: "끝나면 정산", body: "통화가 달라도 최소 송금으로 깔끔하게." },
+  { title: "가고 싶은 곳 올리기", body: "친구들이 장소를 올리고 투표해요." },
+  { title: "일정 짜기", body: "확정한 곳을 날짜별로 정리해요." },
+  { title: "예약 나눠 맡기", body: "누가 무엇을 예약할지 정해요." },
+  { title: "정산하기", body: "쓴 돈을 적으면 보낼 돈을 계산해 줘요." },
 ];
 
 /** "다시 보지 않기"를 누르면 이 기기에 계속 기억한다 */
@@ -79,13 +79,17 @@ export function HowToGuide() {
           </ol>
 
           {/* 아이폰 아래 홈 막대에 버튼이 가리지 않게 안전 영역만큼 띄운다 */}
-          <DrawerFooter className="grid grid-cols-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-            <Button variant="outline" size="lg" onClick={() => close(true)}>
-              다시 보지 않기
-            </Button>
-            <Button size="lg" onClick={() => close(false)}>
+          <DrawerFooter className="items-center pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <Button size="lg" className="w-full" onClick={() => close(false)}>
               닫기
             </Button>
+            <button
+              type="button"
+              onClick={() => close(true)}
+              className="mt-1 px-2 py-1 text-sm text-muted-foreground underline underline-offset-4"
+            >
+              다시 보지 않기
+            </button>
           </DrawerFooter>
         </div>
       </DrawerContent>
