@@ -16,6 +16,8 @@ import { useGeoEnabled } from "@/components/PlaceSearch";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { PlacePhoto } from "@/components/PlacePhoto";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { useCurrentTrip } from "../TripContext";
 
 /** 지도에서 찾은 장소 하나 (Google 검색 결과, 또는 검색이 꺼져 있을 때 지도에서 누른 가게) */
@@ -91,6 +93,12 @@ export function ExploreView() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Found[]>([]);
   const [selected, setSelected] = useState<Found | null>(null);
+  // 고른 곳의 정보 서랍. 닫으면 핀 강조는 두고 서랍만 내린다 (같은 곳을 다시 누르면 다시 뜬다)
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const choose = (f: Found) => {
+    setDismissedKey(null);
+    setSelected(f);
+  };
   const [searching, setSearching] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [searchedNear, setSearchedNear] = useState<LatLng | null>(null);
@@ -137,7 +145,7 @@ export function ExploreView() {
   }
 
   function pick(f: Found) {
-    setSelected(f);
+    choose(f);
     loaded?.map.easeTo({ center: [f.lng, f.lat], zoom: Math.max(loaded.map.getZoom(), 15) });
   }
 
@@ -161,7 +169,7 @@ export function ExploreView() {
       const fallback: Found = { key: `osm:${feature.id ?? name}`, placeId: null, name, address: null, ...at, category: "etc", mapUrl: null };
 
       if (!geoEnabledRef.current) {
-        setSelected(fallback);
+        choose(fallback);
         return;
       }
       setSearching(true);
@@ -170,9 +178,9 @@ export function ExploreView() {
         const nearest = found.sort((a, b) => distanceMeters(a, at) - distanceMeters(b, at))[0];
         const hit = nearest && distanceMeters(nearest, at) < 300 ? nearest : fallback;
         setResults((list) => (list.some((r) => r.key === hit.key) ? list : [hit, ...list]));
-        setSelected(hit);
+        choose(hit);
       } catch {
-        setSelected(fallback);
+        choose(fallback);
       } finally {
         setSearching(false);
       }
@@ -214,13 +222,22 @@ export function ExploreView() {
     const { lib, map } = loaded;
     const markers: import("maplibre-gl").Marker[] = [];
     for (const p of savedPins) {
-      const el = pinElement({ color: SAVED_COLORS[p.status === "confirmed" ? "confirmed" : "candidate"], size: 14, ariaLabel: `이미 올린 후보: ${p.name}` });
-      markers.push(
-        new lib.Marker({ element: el })
-          .setLngLat([p.lng!, p.lat!])
-          .setPopup(new lib.Popup({ offset: 10, closeButton: false }).setText(p.name))
-          .addTo(map),
-      );
+      const el = pinElement({ color: SAVED_COLORS[p.status === "confirmed" ? "confirmed" : "candidate"], size: 18, ariaLabel: `이미 올린 후보: ${p.name}` });
+      // 누르면 검색 결과처럼 정보 서랍이 뜬다 (확정·투표 중 표시, 사진, 구글 지도)
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        pick({
+          key: `saved:${p.id}`,
+          placeId: p.googlePlaceId,
+          name: p.name,
+          address: p.address,
+          lat: p.lat!,
+          lng: p.lng!,
+          category: p.category ?? "etc",
+          mapUrl: p.mapUrl,
+        });
+      });
+      markers.push(new lib.Marker({ element: el }).setLngLat([p.lng!, p.lat!]).addTo(map));
     }
     results.forEach((f, i) => {
       const isSelected = selected?.key === f.key;
@@ -351,20 +368,32 @@ export function ExploreView() {
       <p className="mt-1 text-xs text-muted-foreground">지도의 가게·명소 이름을 눌러도 찾아줘요. 남색 점은 이미 올린 후보예요.</p>
       {notice ? <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
-      {selected ? (
-        <section aria-label="고른 장소" className="mt-3 rounded-lg border border-primary/40 bg-accent/30 p-3">
-          <p className="text-xs text-muted-foreground">{categoryOf(selected.category).label}</p>
-          <h2 className="font-semibold">{selected.name}</h2>
-          {selected.address ? <p className="mt-0.5 text-sm text-muted-foreground">{selected.address}</p> : null}
-          <div className="mt-3 flex gap-2">
+      {/* 핀·목록·지도 이름을 누르면 아래에서 정보 서랍이 올라온다 (사진, 주소, 구글 지도, 후보·일정에 넣기) */}
+      <Drawer open={selected !== null && selected.key !== dismissedKey} onOpenChange={(open) => !open && selected && setDismissedKey(selected.key)}>
+        <DrawerContent>
+          {selected ? (
+            <div className="mx-auto w-full max-w-md px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]" aria-label="고른 장소">
+              {selected.placeId ? <PlacePhoto googlePlaceId={selected.placeId} className="h-40 w-full rounded-lg" /> : null}
+              <p className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", selected.placeId && "mt-3")}>
+                {categoryOf(selected.category).label}
+                {existing ? (
+                  <span className="rounded-full bg-primary-soft px-1.5 py-0.5 font-semibold text-primary">
+                    {existing.status === "confirmed" ? (existingScheduled ? "확정 · 일정에 있음" : "확정") : "투표 중"}
+                  </span>
+                ) : null}
+              </p>
+              <DrawerTitle className="text-lg font-bold">{selected.name}</DrawerTitle>
+              <DrawerDescription className={cn("mt-0.5 text-sm text-muted-foreground", !selected.address && "sr-only")}>
+                {selected.address ?? "주소 정보가 없어요"}
+              </DrawerDescription>
+          <div className="mt-4 flex gap-2">
             {googleUrl ? (
-              <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}>
                 구글 지도 <ExternalLinkIcon />
               </a>
             ) : null}
             {day ? (
               <Button
-                size="sm"
                 className="flex-1"
                 onClick={() => void addSelected()}
                 disabled={adding || existingScheduled || existing?.status === "candidate"}
@@ -373,14 +402,16 @@ export function ExploreView() {
                 {existingScheduled ? "이미 일정에 있어요" : existing?.status === "candidate" ? "투표 중인 후보예요" : "이날 일정에 넣기"}
               </Button>
             ) : (
-              <Button size="sm" className="flex-1" onClick={() => void addSelected()} disabled={adding || selectedAdded}>
+              <Button className="flex-1" onClick={() => void addSelected()} disabled={adding || selectedAdded}>
                 {adding ? <Spinner /> : <PlusIcon />}
                 {selectedAdded ? "이미 후보에 있어요" : "후보로 올리기"}
               </Button>
             )}
           </div>
-        </section>
-      ) : null}
+            </div>
+          ) : null}
+        </DrawerContent>
+      </Drawer>
 
       {results.length > 0 ? (
         <ol className="mt-3 flex flex-col gap-1.5" aria-label="검색 결과">

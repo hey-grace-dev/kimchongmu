@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FootprintsIcon, NavigationIcon, ShuffleIcon, TrainFrontIcon } from "lucide-react";
+import { Dialog } from "@base-ui/react/dialog";
+import { FootprintsIcon, Maximize2Icon, NavigationIcon, Share2Icon, ShuffleIcon, TrainFrontIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { itemName, type ItineraryItem } from "@/lib/api";
 import { googleDirectionsUrl } from "@/lib/directions";
@@ -12,6 +13,8 @@ import { distanceMeters, formatDistance, pinElement, useMapLibre, walkMinutes, t
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { conflictMessage } from "./ItineraryBoard";
+import { dayDirectionsUrl, itineraryText, shareOrCopy } from "@/lib/shareItinerary";
+import { useCurrentTrip } from "../TripContext";
 
 type Stop = LatLng & { item: ItineraryItem; name: string };
 
@@ -97,21 +100,37 @@ export function RouteView({ tripId, days, items, initialDay }: { tripId: number;
   // 지도가 렌더마다 다시 맞춰지지 않게, 고른 날이나 일정이 바뀔 때만 새로 만든다
   const shown = useMemo(() => (current ? [current] : routes.filter((r) => r.stops.length > 0)), [current, routes]);
   const missing = current ? current.missing : routes.reduce((sum, r) => sum + r.missing, 0);
+  const [full, setFull] = useState(false);
+
+  const chips = (
+    <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="날짜 고르기">
+      <DayChip selected={day === ALL} onClick={() => setDay(ALL)}>
+        전체
+      </DayChip>
+      {routes.map((r) => (
+        <DayChip key={r.day} selected={r.day === day} color={r.color} onClick={() => setDay(r.day)}>
+          {r.label} <span className="text-xs">{formatDay(r.day)}</span>
+        </DayChip>
+      ))}
+    </div>
+  );
 
   return (
     <div className="mt-4">
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="날짜 고르기">
-        <DayChip selected={day === ALL} onClick={() => setDay(ALL)}>
-          전체
-        </DayChip>
-        {routes.map((r) => (
-          <DayChip key={r.day} selected={r.day === day} color={r.color} onClick={() => setDay(r.day)}>
-            {r.label} <span className="text-xs">{formatDay(r.day)}</span>
-          </DayChip>
-        ))}
-      </div>
+      {chips}
 
-      <RouteMap routes={shown} />
+      <div className="relative">
+        <RouteMap routes={shown} />
+        <button
+          type="button"
+          onClick={() => setFull(true)}
+          aria-label="지도 전체화면으로 보기"
+          className="absolute top-5 left-2 flex h-9 items-center gap-1.5 rounded-full bg-background/95 px-3 text-sm font-semibold shadow-md hover:bg-background"
+        >
+          <Maximize2Icon className="size-4" /> 전체화면
+        </button>
+      </div>
+      <FullscreenMap open={full} onClose={() => setFull(false)} chips={chips} routes={shown} items={items} days={routes} day={current?.day ?? null} />
 
       {missing > 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
@@ -134,6 +153,84 @@ export function RouteView({ tripId, days, items, initialDay }: { tripId: number;
         <AllDays routes={shown} onPick={setDay} />
       )}
     </div>
+  );
+}
+
+/**
+ * 지도 전체화면. 위에 날짜 칩, 가운데 지도, 아래에 구글 지도로 보내기.
+ * - 하루를 고르면: 구글 지도로 경로 열기 / 경로 보내기 / 그날 일정 보내기
+ * - 전체면: 여행 전체 일정 보내기 (날마다 장소 링크와 경로 링크가 들어간다)
+ */
+function FullscreenMap({
+  open,
+  onClose,
+  chips,
+  routes,
+  items,
+  days,
+  day,
+}: {
+  open: boolean;
+  onClose: () => void;
+  chips: ReactNode;
+  routes: Route[];
+  items: ItineraryItem[];
+  days: (Route & { day: string })[];
+  day: string | null;
+}) {
+  const trip = useCurrentTrip();
+  const directions = day ? dayDirectionsUrl(items, day) : null;
+  const picked = days.filter((d) => (day ? d.day === day : true));
+  const label = day ? `${picked[0]?.label} ${formatDay(day)}` : "전체";
+
+  return (
+    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Popup className="fixed inset-0 z-50 flex flex-col bg-background transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0">
+          <div className="flex items-center justify-between gap-2 px-5 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+            <Dialog.Title className="text-lg font-bold">일정 지도 · {label}</Dialog.Title>
+            <Dialog.Close aria-label="전체화면 닫기" className="flex size-10 items-center justify-center rounded-full hover:bg-muted">
+              <XIcon className="size-6" />
+            </Dialog.Close>
+          </div>
+          <div className="px-5 pt-2">{chips}</div>
+          {/* 서랍을 열 때마다 지도를 새로 그린다 (화면 크기에 맞춰) */}
+          {open ? <RouteMap routes={routes} className="mx-5 mt-2 h-full min-h-0 flex-1" /> : null}
+          <div className="flex flex-col gap-2 px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            {directions ? (
+              <div className="grid grid-cols-2 gap-2">
+                <a href={directions} target="_blank" rel="noopener noreferrer" className={buttonVariants({ className: "w-full" })}>
+                  <NavigationIcon /> 구글 지도로 경로
+                </a>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => void shareOrCopy({ title: `${trip.title} ${label} 경로`, text: `${trip.title} ${label} 경로`, url: directions })}
+                >
+                  <Share2Icon /> 경로 보내기
+                </Button>
+              </div>
+            ) : day ? (
+              <p className="text-center text-xs text-muted-foreground">위치가 있는 장소가 2곳 이상이면 구글 지도 경로를 만들 수 있어요.</p>
+            ) : (
+              <p className="text-center text-xs text-muted-foreground">날짜를 고르면 그날 경로를 구글 지도로 열거나 보낼 수 있어요.</p>
+            )}
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() =>
+                void shareOrCopy({
+                  title: `${trip.title} 일정`,
+                  text: itineraryText(trip.title, items, picked.map((d) => ({ day: d.day, label: d.label }))),
+                })
+              }
+            >
+              <Share2Icon /> {day ? "이날 일정 보내기" : "전체 일정 보내기"} (구글 지도 링크 포함)
+            </Button>
+          </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -183,7 +280,7 @@ function AllDays({ routes, onPick }: { routes: (Route & { day: string })[]; onPi
   );
 }
 
-function RouteMap({ routes }: { routes: Route[] }) {
+function RouteMap({ routes, className }: { routes: Route[]; className?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [start] = useState(() => {
     const first = routes.find((r) => r.stops.length > 0)?.stops[0];
@@ -238,8 +335,8 @@ function RouteMap({ routes }: { routes: Route[] }) {
   }, [loaded, routes]);
 
   return (
-    <div className="relative mt-3">
-      <div ref={container} className="h-[62dvh] min-h-80 w-full overflow-hidden rounded-lg border border-border" role="region" aria-label="일정 지도" />
+    <div className={cn("relative mt-3", className)}>
+      <div ref={container} className="h-80 w-full overflow-hidden rounded-lg border border-border [.h-full>&]:h-full" role="region" aria-label="일정 지도" />
       {!loaded ? (
         <div className="absolute inset-0 flex items-center justify-center">
           <Spinner />
