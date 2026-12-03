@@ -59,17 +59,16 @@ export function MyTrips() {
                     onClick={() => setConfirming(t)}
                     onFocus={() => setOpenId(t.id)}
                     aria-label={`${t.title} ${organizer ? "삭제" : "나가기"}`}
-                    className="flex h-full w-full flex-col items-center justify-center gap-1 bg-danger text-xs font-semibold text-white"
+                    className="flex size-12 items-center justify-center rounded-full bg-danger text-white shadow-md active:scale-95"
                   >
                     {organizer ? <Trash2Icon className="size-5" /> : <LogOutIcon className="size-5" />}
-                    {organizer ? "삭제" : "나가기"}
                   </button>
                 }
               >
                 <Link
                   href={`/trips/${t.id}`}
                   draggable={false}
-                  className="flex items-center gap-3 bg-surface px-4 py-3 hover:bg-bg-subtle"
+                  className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 hover:bg-bg-subtle"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{t.title}</p>
@@ -100,11 +99,12 @@ export function MyTrips() {
   );
 }
 
-/** 뒤에 숨은 버튼의 너비. 이만큼 밀리면 버튼이 다 보인다 */
-const ACTION_WIDTH = 80;
+/** 카드가 왼쪽으로 밀리는 거리. 비는 자리 가운데에 동그란 버튼(48px)이 뜬다 */
+const ACTION_WIDTH = 72;
 
 /**
- * 왼쪽으로 밀면 뒤에 숨은 버튼(action)이 드러나는 줄.
+ * 왼쪽으로 밀면 카드가 통째로 밀리고, 오른쪽 빈자리에 동그란 버튼(action)이 떠오르는 줄.
+ * 버튼은 민 만큼 점점 커지고 진해진다.
  * - 가로로 민 것만 처리하고, 세로로 움직이면 그냥 화면이 스크롤되게 둔다(touch-action: pan-y).
  * - 절반 넘게 밀고 놓으면 열리고, 덜 밀면 제자리로.
  * - 밀다가 놓았을 때나, 열린 상태에서 누르면 링크로 넘어가지 않고 닫기만 한다.
@@ -125,6 +125,8 @@ function SwipeRow({
   const swallowClick = useRef(false);
 
   const offset = dragX ?? (open ? -ACTION_WIDTH : 0);
+  // 0(안 밀림) ~ 1(다 밀림). 동그란 버튼의 크기·진하기에 쓴다
+  const progress = Math.min(1, -offset / ACTION_WIDTH);
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -161,12 +163,14 @@ function SwipeRow({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-surface">
-      {/* 빨간 버튼 칸은 밀린 만큼 넓어진다 (버튼 너비보다 더 밀어도 빈틈이 안 보이게) */}
-      {/* 안 밀린 상태에서는 투명하게 둔다(둥근 모서리 틈으로 빨간색이 비치지 않게). 키보드로는 그대로 닿는다 */}
+    <div className="relative overflow-hidden">
+      {/* 카드 뒤 오른쪽 자리. 안 밀렸을 때는 투명·작게, 밀수록 커지며 나타난다 (키보드로 닿으면 줄이 열린다) */}
       <div
-        className={cn("absolute inset-y-0 right-0 bg-danger transition-opacity", offset === 0 && "opacity-0 focus-within:opacity-100")}
-        style={{ width: Math.max(ACTION_WIDTH, -offset) }}
+        className={cn(
+          "absolute inset-y-0 right-0 flex items-center justify-center",
+          dragX === null && "transition-[opacity,transform] duration-200",
+        )}
+        style={{ width: ACTION_WIDTH, opacity: progress, transform: `scale(${0.6 + 0.4 * progress})` }}
       >
         {action}
       </div>
