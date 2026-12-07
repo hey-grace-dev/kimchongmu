@@ -56,3 +56,24 @@ test("예약·할 일 - 밀어서 준비물 탭으로", async ({ browser }) => {
 
   await me.context.close();
 });
+
+/** 아래 탭 화면끼리: 후보·투표에서 밀면 일정으로, 예약·할 일의 준비물 탭에서 한 번 더 밀면 정산으로 */
+test("아래 탭 - 밀어서 옆 화면으로", async ({ browser }) => {
+  const me = await signIn(browser, "화면밀기");
+  const trip = await createTripByApi(me, { title: "화면 밀기 여행" });
+  const { page } = me;
+  const nav = page.getByRole("navigation", { name: "여행 메뉴" });
+
+  await page.goto(`/trips/${trip.id}`);
+  await swipeLeft(page.getByRole("heading", { name: "화면 밀기 여행" }));
+  await expect(page).toHaveURL(new RegExp(`/trips/${trip.id}/itinerary$`));
+  await expect(nav.getByRole("link", { name: "일정" })).toHaveAttribute("aria-current", "page");
+
+  await page.goto(`/trips/${trip.id}/bookings`);
+  await swipeLeft(page.getByRole("heading", { name: "예약·할 일" }));
+  await expect(page.getByRole("tab", { name: "준비물" })).toHaveAttribute("aria-selected", "true");
+  await swipeLeft(page.getByRole("heading", { name: "준비물", exact: true }));
+  await expect(page).toHaveURL(new RegExp(`/trips/${trip.id}/settlement$`));
+
+  await me.context.close();
+});

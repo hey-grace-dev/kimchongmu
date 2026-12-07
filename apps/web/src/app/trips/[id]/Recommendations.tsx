@@ -57,7 +57,7 @@ export function Recommendations({ tripId, places }: { tripId: number; places: Pl
       <h3 className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
         <SparklesIcon className="size-3.5" /> 가볼 만한 곳
       </h3>
-      <ul className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1">
+      <ul data-no-tab-swipe className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1">
         {isLoading
           ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-48 w-44 shrink-0 rounded-lg" />)
           : list.map((r) => {
