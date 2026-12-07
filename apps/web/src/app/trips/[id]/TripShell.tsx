@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect } from "react";
+import { use, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,6 +15,7 @@ import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTabSwipe } from "@/components/useTabSwipe";
 import { Character } from "@/components/brand/Brand";
 import { TripProvider } from "./TripContext";
 
@@ -47,7 +48,7 @@ export function TripShell({ params, children }: { params: Promise<{ id: string }
     <TripProvider value={trip}>
       <TripRealtime tripId={trip.id} />
       <TripOfflineSave tripId={trip.id} />
-      {children}
+      <TripPageSwipe tripId={trip.id}>{children}</TripPageSwipe>
       <TripTabs tripId={trip.id} />
     </TripProvider>
   );
@@ -93,6 +94,47 @@ function TripOfflineSave({ tripId }: { tripId: number }) {
     return () => clearTimeout(t);
   }, [tripId, voucherKey]);
   return null;
+}
+
+/** 아래 탭 중 밀어서 오가는 화면 (내 여행은 여행 밖이라 뺀다) */
+const pageTabs = (tripId: number) => [
+  `/trips/${tripId}`,
+  `/trips/${tripId}/itinerary`,
+  `/trips/${tripId}/bookings`,
+  `/trips/${tripId}/settlement`,
+];
+
+/**
+ * 휴대폰에서 화면을 좌우로 밀면 아래 탭의 옆 화면으로 (후보·투표 ↔ 일정 ↔ 예약·할 일 ↔ 정산).
+ * - 화면 안에 작은 탭(목록/지도, 예약·할 일/준비물)이 있으면 그 탭이 먼저 넘어가고, 끝에서 한 번 더 밀면 옆 화면으로.
+ * - 지도·밀기 카드·슬라이드 위에서 시작한 손짓은 그쪽 몫이라 넘기지 않는다 (useTabSwipe).
+ * - 당일 모드·지도에서 찾기 같은 안쪽 화면에서는 넘기지 않는다.
+ * - 넘어갈 때 민 방향에서 화면이 미끄러져 들어온다.
+ */
+function TripPageSwipe({ tripId, children }: { tripId: number; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  // 밀어서 넘어간 화면에만 미끄러져 들어오는 효과 (아래 탭을 눌러 옮길 때는 그냥 바뀐다)
+  const [entered, setEntered] = useState<{ href: string; dir: "left" | "right" } | null>(null);
+  const swipe = useTabSwipe(pageTabs(tripId), pathname, (href, dir) => {
+    setEntered({ href, dir });
+    router.push(href);
+  });
+  const dir = entered?.href === pathname ? entered.dir : null;
+  return (
+    <div
+      {...swipe}
+      key={pathname}
+      className={cn(
+        "flex flex-1 flex-col",
+        dir && "animate-in duration-200 fade-in",
+        dir === "left" && "slide-in-from-right-8",
+        dir === "right" && "slide-in-from-left-8",
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** 휴대폰에서 엄지가 닿는 아래쪽 탭 */
