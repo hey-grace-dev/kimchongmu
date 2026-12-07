@@ -6,8 +6,9 @@ import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.itinerary.ItineraryRepository
 import dev.kimchongmu.api.realtime.TripEvent
-import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.isOrganizer
+import dev.kimchongmu.api.trip.requireMember
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -50,13 +51,13 @@ class PlaceService(
 ) {
 
     fun list(tripId: Long, userId: Long): List<PlaceRow> {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         return places.listForTrip(tripId)
     }
 
     @Transactional
     fun add(tripId: Long, userId: Long, cmd: AddPlaceCommand): PlaceRow {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val category = cmd.category?.ifBlank { null }
         if (category != null && category !in PLACE_CATEGORIES) throw BadRequestException("알 수 없는 분류예요")
         val id = places.insert(
@@ -87,7 +88,7 @@ class PlaceService(
     @Transactional
     fun changeStatus(placeId: Long, userId: Long, status: String): PlaceRow {
         val place = findForMember(placeId, userId)
-        if (trips.roleOf(place.tripId, userId) != ROLE_ORGANIZER) throw ForbiddenException("총무만 할 수 있어요")
+        if (!trips.isOrganizer(place.tripId, userId)) throw ForbiddenException("총무만 할 수 있어요")
         // 일정 추가와 같은 잠금: "확정 확인 → 일정에 넣기" 사이에 확정이 풀려 후보가 일정에 남는 일을 막는다
         trips.lockForUpdate(place.tripId)
         places.updateStatus(placeId, status)
@@ -104,21 +105,18 @@ class PlaceService(
     @Transactional
     fun delete(placeId: Long, userId: Long) {
         val place = findForMember(placeId, userId)
-        val isOrganizer = trips.roleOf(place.tripId, userId) == ROLE_ORGANIZER
+        val isOrganizer = trips.isOrganizer(place.tripId, userId)
         if (place.addedBy != userId && !isOrganizer) throw ForbiddenException("올린 사람이나 총무만 지울 수 있어요")
         if (place.status != STATUS_CANDIDATE) throw ConflictException("확정·제외된 장소는 먼저 후보로 되돌려 주세요")
         places.delete(placeId)
         events.publishEvent(TripEvent.place(TripEvent.PLACE_DELETED, place.tripId, placeId))
     }
 
-    private fun requireMember(tripId: Long, userId: Long) {
-        trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-    }
 
     /** 장소를 찾고, 그 장소가 속한 여행의 멤버인지 확인한다. 아니면 장소가 없는 것처럼 404 */
     private fun findForMember(placeId: Long, userId: Long): Place {
         val place = places.findById(placeId) ?: throw NotFoundException("장소를 찾을 수 없어요")
-        trips.roleOf(place.tripId, userId) ?: throw NotFoundException("장소를 찾을 수 없어요")
+        trips.requireMember(place.tripId, userId, "장소를 찾을 수 없어요")
         return place
     }
 

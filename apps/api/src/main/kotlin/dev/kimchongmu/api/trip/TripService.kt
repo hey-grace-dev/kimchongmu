@@ -2,7 +2,6 @@ package dev.kimchongmu.api.trip
 
 import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ConflictException
-import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.itinerary.ItineraryRepository
 import dev.kimchongmu.api.realtime.TripEvent
@@ -69,7 +68,7 @@ class TripService(
 
     /** 여행 상세. 멤버가 아니면 404 */
     fun detail(tripId: Long, userId: Long): TripDetail {
-        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        val role = trips.requireRole(tripId, userId)
         val trip = trips.findById(tripId) ?: throw NotFoundException("여행을 찾을 수 없어요")
         return TripDetail(trip, role, trips.members(tripId))
     }
@@ -80,21 +79,19 @@ class TripService(
      */
     @Transactional
     fun updateDates(tripId: Long, userId: Long, startDate: LocalDate, endDate: LocalDate): TripDetail {
-        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-        if (role != ROLE_ORGANIZER) throw ForbiddenException("총무만 바꿀 수 있어요")
+        trips.requireOrganizer(tripId, userId, "총무만 바꿀 수 있어요")
         if (endDate < startDate) throw BadRequestException("끝나는 날은 시작일과 같거나 뒤여야 해요")
         trips.lockForUpdate(tripId) // 일정 추가·이동과 엇갈리지 않게
         val outside = itinerary.countOutside(tripId, startDate, endDate)
         if (outside > 0) throw ConflictException("그 기간 밖에 일정이 ${outside}개 있어요. 먼저 옮기거나 빼 주세요")
         trips.updateDates(tripId, startDate, endDate)
-        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+        events.publishEvent(TripEvent.tripUpdated(tripId))
         return detail(tripId, userId)
     }
 
     @Transactional
     fun updateDestination(tripId: Long, userId: Long, city: String?, lat: Double?, lng: Double?, countryCode: String?): TripDetail {
-        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-        if (role != ROLE_ORGANIZER) throw ForbiddenException("총무만 바꿀 수 있어요")
+        trips.requireOrganizer(tripId, userId, "총무만 바꿀 수 있어요")
         val name = city?.trim()?.ifBlank { null }
         // 좌표는 둘 다 있고 범위 안일 때만. 이름을 지우면 좌표·나라도 함께 지운다
         val point = if (name != null && lat != null && lng != null && lat in -90.0..90.0 && lng in -180.0..180.0) lat to lng else null
@@ -102,7 +99,7 @@ class TripService(
             tripId, name, point?.first, point?.second,
             countryCode?.uppercase()?.takeIf { name != null && it.matches(Regex("[A-Z]{2}")) },
         )
-        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+        events.publishEvent(TripEvent.tripUpdated(tripId))
         return detail(tripId, userId)
     }
 
@@ -111,11 +108,10 @@ class TripService(
     /** 총무: 여행을 통째로 지운다 (모든 멤버에게서 사라진다). 멤버는 403, 멤버가 아니면 404 */
     @Transactional
     fun delete(tripId: Long, userId: Long) {
-        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-        if (role != ROLE_ORGANIZER) throw ForbiddenException("총무만 여행을 지울 수 있어요")
+        trips.requireOrganizer(tripId, userId, "총무만 여행을 지울 수 있어요")
         trips.delete(tripId)
         // 보고 있던 다른 멤버 화면이 여행 정보를 다시 불러 "찾을 수 없어요"로 바뀌게
-        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+        events.publishEvent(TripEvent.tripUpdated(tripId))
     }
 
     /**
@@ -125,11 +121,11 @@ class TripService(
      */
     @Transactional
     fun leave(tripId: Long, userId: Long) {
-        val role = trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        val role = trips.requireRole(tripId, userId)
         if (role == ROLE_ORGANIZER) throw BadRequestException("총무는 나갈 수 없어요. 여행을 삭제해 주세요")
         if (trips.hasExpenses(tripId, userId)) throw ConflictException("정산에 들어간 지출이 있어서 나갈 수 없어요")
         trips.removeMember(tripId, userId)
-        events.publishEvent(TripEvent(tripId, TripEvent.TRIP_UPDATED, mapOf("tripId" to tripId)))
+        events.publishEvent(TripEvent.tripUpdated(tripId))
     }
 
     /** 초대 링크 미리보기. 로그인 없이 볼 수 있으니 여행 이름·날짜·인원 정도만 보여준다. */

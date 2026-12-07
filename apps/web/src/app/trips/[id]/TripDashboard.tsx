@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { BellRingIcon, CalendarDaysIcon, ChevronRightIcon, ClipboardCheckIcon, HeartIcon, WalletIcon, type LucideIcon } from "lucide-react";
 import { useBookings } from "@/lib/bookingQueries";
-import { todayIso } from "@/lib/bookings";
 import { useMe, useSettlement } from "@/lib/expenseQueries";
-import { daysBetween } from "@/lib/format";
+import { daysBetween, todayIso } from "@/lib/format";
 import { useItinerary } from "@/lib/itineraryQueries";
 import { formatMoney } from "@/lib/money";
 import { usePlaces } from "@/lib/placeQueries";

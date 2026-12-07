@@ -5,8 +5,9 @@ import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.realtime.TripEvent
-import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.isOrganizer
+import dev.kimchongmu.api.trip.requireMember
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -92,13 +93,13 @@ class ChecklistService(
     private val events: ApplicationEventPublisher,
 ) {
     fun list(tripId: Long, userId: Long): List<ChecklistItem> {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         return repo.listVisible(tripId, userId)
     }
 
     @Transactional
     fun add(tripId: Long, userId: Long, title: String, personal: Boolean): ChecklistItem {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val owner = if (personal) userId else null
         val clean = title.trim()
         if (clean.isEmpty()) throw BadRequestException("준비물 이름을 입력해 주세요")
@@ -111,7 +112,7 @@ class ChecklistService(
     /** 추천 준비물 넣기. 이미 같은 이름이 있으면 건너뛴다(두 번 눌러도 두 벌이 되지 않게) */
     @Transactional
     fun addSuggested(tripId: Long, userId: Long, personal: Boolean): List<ChecklistItem> {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val owner = if (personal) userId else null
         val existing = repo.listVisible(tripId, userId).filter { it.ownerId == owner }.map { it.title }.toSet()
         val toAdd = (if (personal) SUGGESTED_PERSONAL else SUGGESTED_SHARED).filter { it !in existing }
@@ -133,7 +134,7 @@ class ChecklistService(
     @Transactional
     fun delete(itemId: Long, userId: Long) {
         val item = findVisible(itemId, userId)
-        if (item.ownerId == null && item.createdBy != userId && trips.roleOf(item.tripId, userId) != ROLE_ORGANIZER) {
+        if (item.ownerId == null && item.createdBy != userId && !trips.isOrganizer(item.tripId, userId)) {
             throw ForbiddenException("만든 사람이나 총무만 지울 수 있어요")
         }
         repo.delete(itemId)
@@ -148,11 +149,8 @@ class ChecklistService(
         return item
     }
 
-    private fun requireMember(tripId: Long, userId: Long) {
-        trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-    }
 
-    private fun changed(tripId: Long) = events.publishEvent(TripEvent(tripId, TripEvent.CHECKLIST_UPDATED, emptyMap()))
+    private fun changed(tripId: Long) = events.publishEvent(TripEvent.checklistUpdated(tripId))
 
     companion object {
         const val MAX_ITEMS = 200
@@ -203,7 +201,7 @@ class ChecklistController(private val service: ChecklistService, private val tri
     @GetMapping("/api/trips/{tripId}/checklist")
     fun list(user: AuthUser, @PathVariable tripId: Long): List<ChecklistItemResponse> {
         val items = service.list(tripId, user.id)
-        val organizer = trips.roleOf(tripId, user.id) == ROLE_ORGANIZER
+        val organizer = trips.isOrganizer(tripId, user.id)
         return items.map { it.toResponse(user.id, organizer) }
     }
 
@@ -214,14 +212,14 @@ class ChecklistController(private val service: ChecklistService, private val tri
 
     @PostMapping("/api/trips/{tripId}/checklist/suggested")
     fun addSuggested(user: AuthUser, @PathVariable tripId: Long, @RequestBody req: SuggestedRequest): List<ChecklistItemResponse> {
-        val organizer = trips.roleOf(tripId, user.id) == ROLE_ORGANIZER
+        val organizer = trips.isOrganizer(tripId, user.id)
         return service.addSuggested(tripId, user.id, req.personal).map { it.toResponse(user.id, organizer) }
     }
 
     @PutMapping("/api/checklist/{id}/done")
     fun setDone(user: AuthUser, @PathVariable id: Long, @RequestBody req: DoneRequest): ChecklistItemResponse {
         val item = service.setDone(id, user.id, req.done)
-        return item.toResponse(user.id, trips.roleOf(item.tripId, user.id) == ROLE_ORGANIZER)
+        return item.toResponse(user.id, trips.isOrganizer(item.tripId, user.id))
     }
 
     @DeleteMapping("/api/checklist/{id}")

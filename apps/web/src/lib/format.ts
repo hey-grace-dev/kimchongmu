@@ -41,8 +41,36 @@ export function daysBetween(start: string, end: string): string[] {
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
+/** "2027-01-10" → "일" */
+export function weekdayOf(date: string): string {
+  const { y, m, d } = parse(date);
+  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
 /** "2027-01-10" → "1월 10일 (일)" */
 export function formatDay(date: string): string {
-  const { y, m, d } = parse(date);
-  return `${m}월 ${d}일 (${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`;
+  const { m, d } = parse(date);
+  return `${m}월 ${d}일 (${weekdayOf(date)})`;
+}
+
+/** "2027-01-10" → "1.10" (좁은 칸에 짧게) */
+export function shortDate(date: string): string {
+  const { m, d } = parse(date);
+  return `${m}.${d}`;
+}
+
+/** 오늘 날짜 "2026-12-02" (이 기기의 시간대 기준) */
+export function todayIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** 두 날짜 사이 일수 ("2027-01-10" → "2027-01-13" = 3). UTC로 계산해 시간대·서머타임 영향을 받지 않는다 */
+export function daysUntil(from: string, to: string): number {
+  const utc = (date: string) => {
+    const { y, m, d } = parse(date);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
 }

@@ -25,5 +25,8 @@ data class TripEvent(val tripId: Long, val type: String, val data: Map<String, A
         fun place(type: String, tripId: Long, placeId: Long) = TripEvent(tripId, type, mapOf("placeId" to placeId))
         fun itinerary(type: String, tripId: Long, itemId: Long) = TripEvent(tripId, type, mapOf("itemId" to itemId))
         fun booking(type: String, tripId: Long, bookingId: Long) = TripEvent(tripId, type, mapOf("bookingId" to bookingId))
+        fun expense(type: String, tripId: Long, expenseId: Long) = TripEvent(tripId, type, mapOf("expenseId" to expenseId))
+        fun tripUpdated(tripId: Long) = TripEvent(tripId, TRIP_UPDATED, mapOf("tripId" to tripId))
+        fun checklistUpdated(tripId: Long) = TripEvent(tripId, CHECKLIST_UPDATED, emptyMap())
     }
 }

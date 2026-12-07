@@ -1,8 +1,23 @@
 import type { LatLng } from "@/components/map/useMapLibre";
 
 /**
- * 구글 지도 길찾기 주소 (Google Maps URLs, 키·요금 없음).
- * 휴대폰에서 누르면 구글 지도 앱이 열려 실제 길(대중교통·도보·차)과 걸리는 시간을 보여준다.
+ * 구글 지도 링크 만들기 (Google Maps URLs, 키·요금 없음). 휴대폰에서 누르면 구글 지도 앱이 열린다.
+ */
+
+/** 장소 하나: 좌표로 열고, Google 장소 ID가 있으면 그 가게로 정확히 */
+export function googlePlaceUrl(place: LatLng & { googlePlaceId?: string | null }): string {
+  const params = new URLSearchParams({ api: "1", query: `${place.lat},${place.lng}` });
+  if (place.googlePlaceId) params.set("query_place_id", place.googlePlaceId);
+  return `https://www.google.com/maps/search/?${params.toString()}`;
+}
+
+/** 글자로 찾기 (주소나 이름만 있을 때) */
+export function googleSearchUrl(query: string): string {
+  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query }).toString()}`;
+}
+
+/**
+ * 길찾기: 실제 길(대중교통·도보·차)과 걸리는 시간을 보여준다.
  * https://developers.google.com/maps/documentation/urls/get-started#directions-action
  *
  * - 출발지를 비우면 지금 내 위치에서 출발한다.

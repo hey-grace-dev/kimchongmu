@@ -238,6 +238,12 @@ export type ItineraryItem = {
 
 export const itemName = (item: ItineraryItem) => item.place?.name ?? item.title ?? "";
 
+/** 일정 순서: 같은 날 안에서 sortOrder, 같으면 먼저 만든 것 */
+export const byItineraryOrder = (a: ItineraryItem, b: ItineraryItem) => a.sortOrder - b.sortOrder || a.id - b.id;
+
+/** 그날 일정 (순서대로) */
+export const itemsOfDay = (items: ItineraryItem[], day: string) => items.filter((i) => i.dayDate === day).sort(byItineraryOrder);
+
 export const fetchItinerary = (tripId: number) => apiFetch<ItineraryItem[]>(`/api/trips/${tripId}/itinerary`);
 
 /** 지도에서 새로 찾은 장소를 바로 일정에 넣을 때. 서버가 확정된 장소로 함께 만든다 */

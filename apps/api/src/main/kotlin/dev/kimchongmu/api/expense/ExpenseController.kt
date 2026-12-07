@@ -1,7 +1,7 @@
 package dev.kimchongmu.api.expense
 
 import dev.kimchongmu.api.auth.AuthUser
-import dev.kimchongmu.api.trip.ROLE_ORGANIZER
+import dev.kimchongmu.api.trip.isOrganizer
 import dev.kimchongmu.api.trip.TripRepository
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
@@ -79,7 +79,7 @@ class ExpenseController(private val service: ExpenseService, private val trips: 
     fun list(user: AuthUser, @PathVariable tripId: Long): List<ExpenseResponse> {
         val expenses = service.list(tripId, user.id)
         val base = trips.findById(tripId)!!.baseCurrency
-        val organizer = trips.roleOf(tripId, user.id) == ROLE_ORGANIZER
+        val organizer = trips.isOrganizer(tripId, user.id)
         return expenses.map { it.toResponse(base, user.id, organizer) }
     }
 
