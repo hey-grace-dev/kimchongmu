@@ -25,7 +25,7 @@ test("여행 만들기 → 초대 링크로 참여 → 후보 올리기가 실�
   await expect(friend.page.getByText(`${organizer.name}`).first()).toBeVisible();
 
   // 3. 친구: 후보 올리기
-  await friend.page.getByRole("button", { name: "후보 올리기" }).click();
+  await friend.page.getByRole("button", { name: "후보 추가" }).click();
   await friend.page.getByLabel("이름").fill("딤섬 맛집");
   await friend.page.getByRole("button", { name: "후보로 올리기" }).click();
   await expect(friend.page.getByText("딤섬 맛집").first()).toBeVisible();

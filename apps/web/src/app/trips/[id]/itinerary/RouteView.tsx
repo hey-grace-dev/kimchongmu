@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { distanceMeters, formatDistance, pinElement, useMapLibre, walkMinutes } from "@/components/map/useMapLibre";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useTabSwipe } from "@/components/useTabSwipe";
 import { ALL, dayColor, pathLength, shorterOrder, stopsOf, type Route, type Stop } from "./routePlan";
 import { dayDirectionsUrl, itineraryText } from "@/lib/shareItinerary";
 import { useCurrentTrip } from "../TripContext";
@@ -41,6 +42,8 @@ export function RouteView({ tripId, days, items, initialDay }: { tripId: number;
   const shown = useMemo(() => (current ? [current] : routes.filter((r) => r.stops.length > 0)), [current, routes]);
   const missing = current ? current.missing : routes.reduce((sum, r) => sum + r.missing, 0);
   const [full, setFull] = useState(false);
+  // 휴대폰에서 지도 아래 목록을 좌우로 밀면 전체 → 1일차 → 2일차 … (지도 위에서 민 건 지도 옮기기)
+  const swipe = useTabSwipe([ALL, ...days], day, setDay);
 
   const chips = (
     <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="날짜 고르기">
@@ -56,7 +59,7 @@ export function RouteView({ tripId, days, items, initialDay }: { tripId: number;
   );
 
   return (
-    <div className="mt-4">
+    <div {...swipe} className="mt-4">
       {chips}
 
       <div className="relative">

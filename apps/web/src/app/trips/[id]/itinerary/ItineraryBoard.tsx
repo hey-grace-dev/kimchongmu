@@ -358,6 +358,7 @@ function SortableItem({ item, onOpen }: { item: ItineraryItem; onOpen: () => voi
               e.stopPropagation();
             }}
             aria-label={`${itemName(item)} 옮기기`}
+            data-no-tab-swipe
             className="flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing"
           >
             <GripVerticalIcon className="size-4" />

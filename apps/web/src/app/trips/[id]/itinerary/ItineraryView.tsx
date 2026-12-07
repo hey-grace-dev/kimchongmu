@@ -13,6 +13,8 @@ import { usePlaces } from "@/lib/placeQueries";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PlacePhoto } from "@/components/PlacePhoto";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTabSwipe } from "@/components/useTabSwipe";
 import { useCurrentTrip } from "../TripContext";
 import { EditDatesDrawer } from "../TripEditDrawers";
 import { AddItemDrawer, type AddTarget } from "./AddItemDrawer";
@@ -23,6 +25,10 @@ const RouteView = dynamic(() => import("./RouteView").then((m) => m.RouteView), 
   ssr: false,
   loading: () => <Skeleton className="mt-4 h-80 w-full rounded-lg" />,
 });
+
+/** 일정 보기 방식: 목록(끌어서 순서 바꾸기) / 동선 지도 */
+const VIEWS = ["list", "map"] as const;
+type View = (typeof VIEWS)[number];
 
 /**
  * 일정 탭
@@ -39,8 +45,12 @@ export function ItineraryView() {
   const [editingDates, setEditingDates] = useState(false);
   const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
   // 목록(끌어서 순서 바꾸기) / 동선 지도. routeDay: 날짜 칸의 "동선"을 눌러 들어오면 그날부터
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setView] = useState<View>("list");
   const [routeDay, setRouteDay] = useState<string | undefined>();
+  const swipe = useTabSwipe(VIEWS, view, (v) => {
+    setRouteDay(undefined);
+    setView(v);
+  });
 
   const hasDates = Boolean(trip.startDate && trip.endDate);
   const today = todayIso();
@@ -108,29 +118,27 @@ export function ItineraryView() {
           ) : null}
 
           {items !== undefined && items.length > 0 ? (
-            <div className="mt-6 grid grid-cols-2 rounded-lg bg-muted p-1" role="tablist" aria-label="일정 보기 방식">
-              {(["list", "map"] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v}
-                  onClick={() => {
-                    setRouteDay(undefined);
-                    setView(v);
-                  }}
-                  className={cn(
-                    "flex h-9 items-center justify-center gap-1.5 rounded-md text-sm",
-                    view === v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground",
-                  )}
-                >
-                  {v === "list" ? <ListIcon className="size-4" /> : <MapIcon className="size-4" />}
-                  {v === "list" ? "목록" : "지도"}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              value={view}
+              onValueChange={(v) => {
+                setRouteDay(undefined);
+                setView(v as View);
+              }}
+              className="mt-6"
+            >
+              <TabsList aria-label="일정 보기 방식" className="h-10 w-full">
+                <TabsTrigger value="list">
+                  <ListIcon /> 목록
+                </TabsTrigger>
+                <TabsTrigger value="map">
+                  <MapIcon /> 지도
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           ) : null}
 
+          {/* 휴대폰에서는 내용을 좌우로 밀어도 목록·지도가 넘어간다 (지도·카드·손잡이 위에서 시작한 손짓은 제외) */}
+          <div {...swipe} key={view} className="animate-in duration-200 fade-in">
           {items !== undefined && view === "map" && items.length > 0 ? (
             <RouteView key={routeDay ?? "auto"} tripId={trip.id} days={days} items={items} initialDay={routeDay} />
           ) : items === undefined ? (
@@ -151,6 +159,7 @@ export function ItineraryView() {
               }}
             />
           )}
+          </div>
 
           {items !== undefined && items.length === 0 && unscheduled.length === 0 ? (
             <p className="mt-4 text-center text-sm text-muted-foreground">

@@ -8,6 +8,7 @@ import { useBookings } from "@/lib/bookingQueries";
 import { bookingTypeOf } from "@/lib/bookings";
 import { daysBetween, formatDay, todayIso } from "@/lib/format";
 import { googleSearchUrl } from "@/lib/googleMaps";
+import { useTabSwipe } from "@/components/useTabSwipe";
 import { useItinerary } from "@/lib/itineraryQueries";
 import { useOfflineSavedAt } from "@/lib/offline";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,8 @@ export function TodayView() {
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   const closest = days.includes(today) ? today : today < (days[0] ?? "") ? days[0] : days[days.length - 1];
   const [day, setDay] = useState<string | undefined>(closest);
+  // 휴대폰에서 일정을 좌우로 밀면 전날·다음 날로
+  const swipe = useTabSwipe(days, day, setDay);
   const [bigAddress, setBigAddress] = useState<{ name: string; text: string } | null>(null);
 
   if (days.length === 0) {
@@ -108,7 +111,7 @@ export function TodayView() {
         ))}
       </div>
 
-      <section className="mt-5 flex flex-col gap-2" aria-label="일정">
+      <section {...swipe} key={day} className="mt-5 flex min-h-40 animate-in flex-col gap-2 duration-200 fade-in" aria-label="일정">
         {items === undefined ? (
           [0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full rounded-lg" />)
         ) : dayItems.length === 0 ? (

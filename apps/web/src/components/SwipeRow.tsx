@@ -72,7 +72,7 @@ export function SwipeRow({
   }
 
   return (
-    <div className="relative overflow-hidden">
+    <div data-swipe-row className="relative overflow-hidden">
       {/* 카드 뒤 오른쪽 자리. 안 밀렸을 때는 투명·작게, 밀수록 커지며 나타난다 (키보드로 닿으면 줄이 열린다) */}
       <div
         className={cn(
