@@ -64,29 +64,30 @@ export function HowToGuide() {
       <DrawerContent>
         {/*
           여백·글자 크기 기준 (Apple HIG 온보딩: 짧고 즐겁게 / 토스 톤: 한 화면에 강조는 하나)
-          - 좌우 24px, 덩어리 사이 24px, 단계 사이 16px
-          - 제목 22px 굵게 한 줄, 설명 15px 한 줄 (줄바꿈으로 서랍이 길어져 스크롤이 생기지 않게)
+          - 좌우 24px, 손잡이와 제목 사이 32px, 제목과 단계 사이 32px, 단계 사이 16px
+          - 닫기(X)는 모서리에 따로 두고 제목 오른쪽에 48px을 비워, 제목이 X에 붙지 않게
+          - 제목 21px 굵게 한 줄, 설명 15px 한 줄 (줄바꿈으로 서랍이 길어져 스크롤이 생기지 않게)
           - 캐릭터는 제목 왼쪽에 작게 붙여 높이를 아낀다
         */}
-        <div className="relative mx-auto w-full max-w-md px-6 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div className="relative mx-auto w-full max-w-md px-6 pt-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <DrawerClose
             aria-label="닫기"
-            className="absolute top-0 right-4 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            className="absolute top-1 right-3 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
           >
             <XIcon className="size-6" />
           </DrawerClose>
 
-          <div className="flex items-center gap-4 pr-10">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary-soft">
+          <div className="flex items-center gap-4 pr-12">
+            <div className="flex size-15 shrink-0 items-center justify-center rounded-full bg-primary-soft">
               <Character className="w-11" />
             </div>
             <div className="min-w-0">
-              <DrawerTitle className="text-[22px] leading-tight font-bold tracking-tight text-foreground">김총무가 같이 챙길게요</DrawerTitle>
-              <DrawerDescription className="mt-1 text-[15px] text-text-muted">카톡 링크 하나로, 앱 설치 없이</DrawerDescription>
+              <DrawerTitle className="text-[21px] leading-snug font-bold tracking-tight text-foreground">김총무가 같이 챙길게요</DrawerTitle>
+              <DrawerDescription className="mt-1.5 text-[15px] text-text-muted">카톡 링크 하나로, 앱 설치 없이</DrawerDescription>
             </div>
           </div>
 
-          <ol className="mt-6 flex flex-col gap-4">
+          <ol className="mt-8 flex flex-col gap-4">
             {steps.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex items-center gap-4">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">

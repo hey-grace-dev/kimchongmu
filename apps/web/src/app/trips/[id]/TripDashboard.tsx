@@ -8,6 +8,7 @@ import { daysBetween, todayIso } from "@/lib/format";
 import { useItinerary } from "@/lib/itineraryQueries";
 import { formatMoney } from "@/lib/money";
 import { usePlaces } from "@/lib/placeQueries";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentTrip } from "./TripContext";
 
@@ -34,8 +35,8 @@ type Tile = {
 
 /**
  * 여행 첫 화면 위쪽의 "한눈에 보기" (기획서: 총무를 위한 대시보드, 남은 일이 한눈에).
- * - 맨 위 연한 남색 띠: D-day와 "지금 할 일" 한 줄 (가장 급한 것 하나만)
- * - 아래 2×2 타일: 후보·일정·예약·정산을 큰 숫자와 진행 막대로
+ * - 한 장의 카드. 위쪽 연한 남색 띠: D-day와 "지금 할 일" 한 줄 (가장 급한 것 하나만)
+ * - 아래 네 줄: 후보·일정·예약·정산을 [아이콘 · 이름 · 상태 한 줄 · 오른쪽 숫자]로. 진행 막대는 얇게 (2×2 칸보다 한 번에 훑기 쉽다)
  * 각 탭이 이미 불러오는 목록을 그대로 쓰므로, 탭을 옮겨도 다시 불러오지 않고 실시간으로 같이 바뀐다.
  */
 export function TripDashboard() {
@@ -48,7 +49,7 @@ export function TripDashboard() {
   const today = todayIso();
 
   const loading = !places || !items || !bookings || !settlement;
-  if (loading) return <Skeleton className="mt-6 h-72 w-full rounded-lg" aria-label="한눈에 보기 불러오는 중" />;
+  if (loading) return <Skeleton className="mt-6 h-80 w-full rounded-lg" aria-label="한눈에 보기 불러오는 중" />;
 
   const candidates = places.filter((p) => p.status === "candidate");
   const notVoted = candidates.filter((p) => !p.votedByMe).length;
@@ -124,7 +125,7 @@ export function TripDashboard() {
   return (
     <section className="mt-6" aria-labelledby="dashboard-title">
       {/* 로고 남색은 너무 무거워서, 같은 계열의 연한 바탕에 글자만 남색으로 */}
-      <div className="overflow-hidden rounded-lg bg-primary-soft text-primary dark:text-text">
+      <div className="overflow-hidden rounded-lg border border-border bg-primary-soft text-primary dark:text-text">
         <div className="flex items-center justify-between gap-3 px-4 pt-4">
           <h2 id="dashboard-title" className="text-sm font-semibold opacity-70">
             한눈에 보기
@@ -154,33 +155,36 @@ export function TripDashboard() {
         ) : (
           <p className="mt-2 px-4 pb-4 text-base font-semibold">지금 급한 일은 없어요</p>
         )}
-      </div>
 
-      <ul className="mt-2 grid grid-cols-2 gap-2">
-        {tiles.map(({ href, icon: Icon, label, big, sub, progress, alert }) => (
-          <li key={label}>
-            <Link
-              href={href}
-              className="flex h-full flex-col rounded-lg border border-border bg-card p-3.5 transition-colors hover:border-primary/40"
-            >
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                <Icon className="size-3.5" />
-                {label}
-                {alert ? <span className="ml-auto rounded-full bg-danger px-1.5 py-0.5 text-[10px] text-white">{alert}</span> : null}
-              </span>
-              <span className="mt-2 truncate text-2xl font-bold tracking-tight tabular-nums">{big}</span>
-              <span className="mt-0.5 line-clamp-2 text-xs break-keep text-muted-foreground">{sub}</span>
-              {progress !== null ? (
-                <span className="mt-auto pt-3" aria-hidden>
-                  <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
-                    <span className="block h-full rounded-full bg-point" style={{ width: `${Math.round(progress * 100)}%` }} />
-                  </span>
+        {/* 네 가지를 한 줄씩: 왼쪽 이름과 상태 한 줄, 오른쪽 숫자. 눈이 위에서 아래로 한 번만 내려가면 된다 */}
+        <ul className="divide-y divide-border border-t border-border bg-card text-foreground">
+          {tiles.map(({ href, icon: Icon, label, big, sub, progress, alert }) => (
+            <li key={label}>
+              <Link href={href} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary dark:text-text">
+                  <Icon className="size-4" />
                 </span>
-              ) : null}
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-sm font-semibold">
+                    {label}
+                    {alert ? <span className="rounded-full bg-danger px-1.5 py-0.5 text-[10px] leading-none text-white">{alert}</span> : null}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+                  {progress !== null ? (
+                    <Progress
+                      value={Math.round(progress * 100)}
+                      aria-label={`${label} 진행`}
+                      className="mt-1.5 [&_[data-slot=progress-indicator]]:bg-point"
+                    />
+                  ) : null}
+                </span>
+                <span className="shrink-0 text-lg font-bold tracking-tight tabular-nums">{big}</span>
+                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

@@ -1,0 +1,58 @@
+import { expect, test, type Locator } from "@playwright/test";
+import { createTripByApi, signIn } from "./helpers";
+
+/** 휴대폰 손가락으로 가로로 미는 것을 흉내 낸다 (react-swipeable은 touch 이벤트를 듣는다) */
+async function swipeLeft(target: Locator, distance = 160) {
+  await target.evaluate(async (el, dx) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + Math.min(20, r.height / 2);
+    const touch = (cx: number) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y, pageX: cx, pageY: y });
+    const fire = (type: string, cx: number, active: boolean) =>
+      el.dispatchEvent(new TouchEvent(type, { touches: active ? [touch(cx)] : [], changedTouches: [touch(cx)], bubbles: true, cancelable: true }));
+    fire("touchstart", x, true);
+    for (let i = 1; i <= 6; i++) {
+      fire("touchmove", x - (dx * i) / 6, true);
+      await new Promise((res) => setTimeout(res, 16));
+    }
+    fire("touchend", x - dx, false);
+  }, distance);
+}
+
+/** 후보가 5곳 이상이면 3곳씩 묶어 넘겨 보고, 목록 밑의 "후보 추가"로 서랍이 열린다 */
+test("후보 5곳부터 슬라이드로 넘겨 보기", async ({ browser }) => {
+  const me = await signIn(browser, "슬라이드");
+  const trip = await createTripByApi(me, { title: "슬라이드 여행" });
+  for (const name of ["가", "나", "다", "라", "마", "바"]) {
+    await me.page.request.post(`/api/trips/${trip.id}/places`, { data: { name: `후보${name}` } });
+  }
+  const { page } = me;
+  await page.goto(`/trips/${trip.id}`);
+
+  const pages = page.getByRole("region", { name: "투표 중인 후보" });
+  await expect(pages).toBeVisible();
+  const second = page.getByRole("button", { name: "2장 보기" });
+  await expect(page.getByRole("button", { name: /장 보기$/ })).toHaveCount(2);
+  await second.click();
+  await expect(second).toHaveAttribute("aria-current", "true");
+
+  await page.getByRole("button", { name: "후보 추가" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  await me.context.close();
+});
+
+/** 탭이 있는 화면에서 내용을 왼쪽으로 밀면 다음 탭으로 넘어간다 */
+test("예약·할 일 - 밀어서 준비물 탭으로", async ({ browser }) => {
+  const me = await signIn(browser, "탭밀기");
+  const trip = await createTripByApi(me, { title: "탭 밀기 여행" });
+  const { page } = me;
+  await page.goto(`/trips/${trip.id}/bookings`);
+
+  await expect(page.getByRole("tab", { name: "예약·할 일" })).toHaveAttribute("aria-selected", "true");
+  await swipeLeft(page.getByRole("heading", { name: "예약·할 일" }));
+  await expect(page.getByRole("tab", { name: "준비물" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "준비물", exact: true })).toBeVisible();
+
+  await me.context.close();
+});

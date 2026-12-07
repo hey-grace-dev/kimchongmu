@@ -67,7 +67,7 @@ test("지도에서 찾기 화면", async ({ browser }) => {
   const { page } = me;
 
   await page.goto(`/trips/${trip.id}`);
-  await page.getByRole("button", { name: "후보 올리기" }).click();
+  await page.getByRole("button", { name: "후보 추가" }).click();
   await page.getByRole("link", { name: "지도에서 찾기" }).click();
   await expect(page).toHaveURL(new RegExp(`/trips/${trip.id}/explore$`));
   await expect(page.getByRole("heading", { name: "지도에서 찾기" })).toBeVisible();

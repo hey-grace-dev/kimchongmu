@@ -37,6 +37,7 @@ import type { MapPin } from "@/components/TripMap";
 import { PlacePhoto } from "@/components/PlacePhoto";
 import { PhotoViewer, type PhotoTarget } from "@/components/PhotoViewer";
 import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
+import { CandidatePages } from "./CandidatePages";
 import { Recommendations } from "./Recommendations";
 
 /** 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
@@ -123,7 +124,8 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   );
   const canShowMap = pins.length > 0 || center !== undefined;
 
-  const card = (place: Place) => {
+  /** swipe: 밀면 버튼이 나오는 줄로 감쌀지 (슬라이드 안에서는 끈다. 같은 일은 카드의 "…" 메뉴로) */
+  const card = (place: Place, swipe = true) => {
     const body = (
       <PlaceCard
         place={place}
@@ -155,13 +157,27 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
         </SwipeAction>
       ) : null,
     ].filter(Boolean);
-    if (actions.length === 0) return <div key={place.id}>{body}</div>;
+    if (!swipe || actions.length === 0) return <div key={place.id}>{body}</div>;
     return (
       <SwipeRow key={place.id} open={openId === place.id} onOpenChange={(open) => setOpenId(open ? place.id : null)} actions={actions} count={actions.length}>
         {body}
       </SwipeRow>
     );
   };
+
+  // 후보 추가: 목록 바로 밑에 넓게 (위쪽 머리줄에는 지도 보기만 남긴다)
+  const addButton = (
+    <Button
+      variant="outline"
+      className="h-11 w-full border-dashed text-primary"
+      onClick={() => {
+        setDrawerLoaded(true);
+        setAdding(true);
+      }}
+    >
+      <PlusIcon /> 후보 추가
+    </Button>
+  );
 
   return (
     <section id="places" className="mt-8 scroll-mt-4">
@@ -179,16 +195,6 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
               {view === "map" ? "목록" : "지도"}
             </Button>
           ) : null}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setDrawerLoaded(true);
-              setAdding(true);
-            }}
-          >
-            <PlusIcon /> 후보 올리기
-          </Button>
         </div>
       </div>
 
@@ -213,29 +219,38 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
           ))}
         </div>
       ) : places.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-          아직 후보가 없어요.
-          <br />
-          가고 싶은 식당이나 장소를 먼저 올려 보세요.
-        </p>
+        <div className="mt-3 flex flex-col gap-2">
+          <p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+            아직 후보가 없어요.
+            <br />
+            가고 싶은 식당이나 장소를 먼저 올려 보세요.
+          </p>
+          {addButton}
+        </div>
       ) : (
         <div className="mt-3 flex flex-col gap-5">
           {confirmed.length > 0 ? (
             <div className="flex flex-col gap-2">
               <h3 className="text-xs font-semibold text-primary">확정 {confirmed.length}곳</h3>
-              {confirmed.map(card)}
+              {confirmed.map((p) => card(p))}
             </div>
           ) : null}
           {candidates.length > 0 ? (
             <div className="flex flex-col gap-2">
               <h3 className="text-xs font-semibold text-muted-foreground">투표 중 {candidates.length}곳</h3>
-              {candidates.map(card)}
+              {/* 5곳부터는 길어지니 3곳씩 묶어 옆으로 넘긴다 */}
+              {candidates.length >= 5 ? (
+                <CandidatePages items={candidates} render={(p) => card(p, false)} label="투표 중인 후보" />
+              ) : (
+                candidates.map((p) => card(p))
+              )}
             </div>
           ) : null}
+          {addButton}
           {dropped.length > 0 ? (
             <details className="group">
               <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">제외 {dropped.length}곳</summary>
-              <div className="mt-2 flex flex-col gap-2 opacity-60">{dropped.map(card)}</div>
+              <div className="mt-2 flex flex-col gap-2 opacity-60">{dropped.map((p) => card(p))}</div>
             </details>
           ) : null}
         </div>

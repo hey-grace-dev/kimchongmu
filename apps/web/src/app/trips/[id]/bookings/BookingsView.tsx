@@ -14,38 +14,30 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentTrip } from "../TripContext";
 import { BookingDrawer, type DrawerTarget } from "./BookingDrawer";
 import { ChecklistView } from "./ChecklistView";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTabSwipe } from "@/components/useTabSwipe";
 
 /**
  * 예약·할 일 탭. 위쪽에서 "예약·할 일 / 준비물"을 고른다.
  * 둘 다 "출발 전에 챙길 것"이라 탭을 하나 더 늘리지 않고 이 안에 함께 둔다(아래 탭이 5개로 이미 꽉 찼다).
  */
+const VIEWS = ["bookings", "packing"] as const;
+type View = (typeof VIEWS)[number];
+
 export function BookingsView() {
   const trip = useCurrentTrip();
-  const [view, setView] = useState<"bookings" | "packing">("bookings");
+  const [view, setView] = useState<View>("bookings");
+  const swipe = useTabSwipe(VIEWS, view, setView);
   return (
     <>
-      <div role="tablist" aria-label="보기" className="mb-5 grid grid-cols-2 rounded-lg bg-muted p-1 text-sm">
-        {(
-          [
-            ["bookings", "예약·할 일"],
-            ["packing", "준비물"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={view === key}
-            onClick={() => setView(key)}
-            className={cn(
-              "rounded-md py-1.5 font-medium transition-colors",
-              view === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={view} onValueChange={(v) => setView(v as View)}>
+        <TabsList aria-label="보기" className="mb-5 h-10 w-full">
+          <TabsTrigger value="bookings">예약·할 일</TabsTrigger>
+          <TabsTrigger value="packing">준비물</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {/* 휴대폰에서는 내용을 좌우로 밀어도 탭이 넘어간다 */}
+      <div {...swipe} key={view} className="animate-in duration-200 fade-in">
       {view === "bookings" ? (
         <BookingsList />
       ) : (
@@ -55,6 +47,7 @@ export function BookingsView() {
           <ChecklistView tripId={trip.id} />
         </>
       )}
+      </div>
     </>
   );
 }
