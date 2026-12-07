@@ -3,7 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type AddItineraryInput,
+  ApiError,
   addItineraryItem,
+  byItineraryOrder,
   deleteItineraryItem,
   fetchItinerary,
   moveItineraryItem,
@@ -41,7 +43,7 @@ export function applyMove(
   if (!moving) return items;
   const day = items
     .filter((i) => i.dayDate === dayDate && i.id !== itemId)
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    .sort(byItineraryOrder);
   const at = afterItemId === null ? 0 : day.findIndex((i) => i.id === afterItemId) + 1;
   // 서버도 성공하면 version을 1 올린다. 같이 올려 두어야 바로 이어서 한 번 더 옮길 때 409가 나지 않는다
   day.splice(at, 0, { ...moving, dayDate, version: moving.version + 1 });
@@ -132,4 +134,9 @@ export function useDeleteItinerary(tripId: number) {
     onSuccess: (_v, item) => setItems((items) => items.filter((i) => i.id !== item.id)),
     onSettled,
   });
+}
+
+/** 일정 바꾸기 실패 문구: 다른 사람이 먼저 바꿔서 409면 최신으로 맞췄다고 알린다 */
+export function conflictMessage(e: unknown, fallback: string) {
+  return e instanceof ApiError && e.status === 409 ? "다른 사람이 먼저 바꿨어요. 최신 일정으로 맞췄어요" : fallback;
 }

@@ -3,49 +3,24 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftIcon, CalendarPlusIcon, ExternalLinkIcon, PlusIcon, RotateCwIcon, SearchIcon } from "lucide-react";
+import { ArrowLeftIcon, RotateCwIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
-import { geoPlace, geoSearch, type GeoPlace, type Place, type PlaceCategory } from "@/lib/api";
+import { geoPlace, geoSearch, type Place } from "@/lib/api";
 import { usePlaces, useAddPlace } from "@/lib/placeQueries";
 import { daysBetween, formatDay } from "@/lib/format";
 import { useAddItinerary, useItinerary } from "@/lib/itineraryQueries";
-import { categoryOf } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { distanceMeters, pinElement, useMapLibre, type LatLng } from "@/components/map/useMapLibre";
 import { useGeoEnabled } from "@/components/PlaceSearch";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { PlacePhoto } from "@/components/PlacePhoto";
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { useCurrentTrip } from "../TripContext";
-
-/** 지도에서 찾은 장소 하나 (Google 검색 결과, 또는 검색이 꺼져 있을 때 지도에서 누른 가게) */
-type Found = {
-  key: string;
-  placeId: string | null;
-  name: string;
-  address: string | null;
-  lat: number;
-  lng: number;
-  category: PlaceCategory;
-  mapUrl: string | null;
-};
+import { findSamePlace, fromGeo, fromSaved, type Found } from "./found";
+import { PlaceInfoDrawer } from "./PlaceInfoDrawer";
 
 const RESULT_COLOR = "#e11d48"; // 검색 결과: 진한 분홍 (이미 올린 후보의 남색과 구분)
 const SAVED_COLORS = { confirmed: "#001850", candidate: "#7b8fd8" };
-
-const fromGeo = (p: GeoPlace): Found | null =>
-  p.lat == null || p.lng == null
-    ? null
-    : { key: p.placeId, placeId: p.placeId, name: p.name, address: p.address, lat: p.lat, lng: p.lng, category: p.category, mapUrl: p.mapUrl };
-
-/** 이미 후보에 있는 곳인지: 이름이 같거나 25m 안에 있으면 같은 곳으로 본다 */
-function alreadyAdded(places: Place[] | undefined, f: Found): boolean {
-  return (places ?? []).some(
-    (p) => p.status !== "dropped" && (p.name === f.name || (p.lat != null && p.lng != null && distanceMeters(p as LatLng, f) < 25)),
-  );
-}
 
 const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
 
@@ -214,7 +189,7 @@ export function ExploreView() {
 
   // 핀: 이미 올린 후보(남색 점) + 검색 결과(번호 핀). 고른 곳은 크게
   const savedPins = useMemo(
-    () => (places ?? []).filter((p) => p.status !== "dropped" && p.lat != null && p.lng != null),
+    () => (places ?? []).filter((p): p is Place & LatLng => p.status !== "dropped" && p.lat != null && p.lng != null),
     [places],
   );
   useEffect(() => {
@@ -226,18 +201,9 @@ export function ExploreView() {
       // 누르면 검색 결과처럼 정보 서랍이 뜬다 (확정·투표 중 표시, 사진, 구글 지도)
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        pick({
-          key: `saved:${p.id}`,
-          placeId: p.googlePlaceId,
-          name: p.name,
-          address: p.address,
-          lat: p.lat!,
-          lng: p.lng!,
-          category: p.category ?? "etc",
-          mapUrl: p.mapUrl,
-        });
+        pick(fromSaved(p));
       });
-      markers.push(new lib.Marker({ element: el }).setLngLat([p.lng!, p.lat!]).addTo(map));
+      markers.push(new lib.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(map));
     }
     results.forEach((f, i) => {
       const isSelected = selected?.key === f.key;
@@ -258,12 +224,8 @@ export function ExploreView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, savedPins, results, selected]);
 
-  /** 일정 모드: 고른 곳이 이미 있는 장소인지 (같은 이름이거나 25m 안) */
-  const existing = selected
-    ? (places ?? []).find(
-        (p) => p.status !== "dropped" && (p.name === selected.name || (p.lat != null && p.lng != null && distanceMeters(p as LatLng, selected) < 25)),
-      )
-    : undefined;
+  /** 고른 곳이 이미 올린 장소인지 (같은 이름이거나 25m 안) */
+  const existing = selected ? findSamePlace(places, selected) : undefined;
   const existingScheduled = existing ? (items ?? []).some((i) => i.place?.id === existing.id) : false;
 
   async function addSelectedToDay() {
@@ -318,13 +280,6 @@ export function ExploreView() {
     }
   }
 
-  const selectedAdded = selected ? alreadyAdded(places, selected) : false;
-  const googleUrl = selected
-    ? (selected.mapUrl ??
-      `https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}` +
-        (selected.placeId ? `&query_place_id=${encodeURIComponent(selected.placeId)}` : ""))
-    : null;
-
   return (
     <>
       <Link href={`/trips/${trip.id}${day ? "/itinerary" : ""}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground">
@@ -368,50 +323,16 @@ export function ExploreView() {
       <p className="mt-1 text-xs text-muted-foreground">지도의 가게·명소 이름을 눌러도 찾아줘요. 남색 점은 이미 올린 후보예요.</p>
       {notice ? <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
-      {/* 핀·목록·지도 이름을 누르면 아래에서 정보 서랍이 올라온다 (사진, 주소, 구글 지도, 후보·일정에 넣기) */}
-      <Drawer open={selected !== null && selected.key !== dismissedKey} onOpenChange={(open) => !open && selected && setDismissedKey(selected.key)}>
-        <DrawerContent>
-          {selected ? (
-            <div className="mx-auto w-full max-w-md px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]" aria-label="고른 장소">
-              {selected.placeId ? <PlacePhoto googlePlaceId={selected.placeId} className="h-40 w-full rounded-lg" /> : null}
-              <p className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", selected.placeId && "mt-3")}>
-                {categoryOf(selected.category).label}
-                {existing ? (
-                  <span className="rounded-full bg-primary-soft px-1.5 py-0.5 font-semibold text-primary">
-                    {existing.status === "confirmed" ? (existingScheduled ? "확정 · 일정에 있음" : "확정") : "투표 중"}
-                  </span>
-                ) : null}
-              </p>
-              <DrawerTitle className="text-lg font-bold">{selected.name}</DrawerTitle>
-              <DrawerDescription className={cn("mt-0.5 text-sm text-muted-foreground", !selected.address && "sr-only")}>
-                {selected.address ?? "주소 정보가 없어요"}
-              </DrawerDescription>
-          <div className="mt-4 flex gap-2">
-            {googleUrl ? (
-              <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}>
-                구글 지도 <ExternalLinkIcon />
-              </a>
-            ) : null}
-            {day ? (
-              <Button
-                className="flex-1"
-                onClick={() => void addSelected()}
-                disabled={adding || existingScheduled || existing?.status === "candidate"}
-              >
-                {adding ? <Spinner /> : <CalendarPlusIcon />}
-                {existingScheduled ? "이미 일정에 있어요" : existing?.status === "candidate" ? "투표 중인 후보예요" : "이날 일정에 넣기"}
-              </Button>
-            ) : (
-              <Button className="flex-1" onClick={() => void addSelected()} disabled={adding || selectedAdded}>
-                {adding ? <Spinner /> : <PlusIcon />}
-                {selectedAdded ? "이미 후보에 있어요" : "후보로 올리기"}
-              </Button>
-            )}
-          </div>
-            </div>
-          ) : null}
-        </DrawerContent>
-      </Drawer>
+      <PlaceInfoDrawer
+        place={selected}
+        open={selected !== null && selected.key !== dismissedKey}
+        onClose={() => selected && setDismissedKey(selected.key)}
+        existing={existing}
+        scheduled={existingScheduled}
+        dayMode={day !== null}
+        adding={adding}
+        onAdd={() => void addSelected()}
+      />
 
       {results.length > 0 ? (
         <ol className="mt-3 flex flex-col gap-1.5" aria-label="검색 결과">
@@ -433,7 +354,7 @@ export function ExploreView() {
                   <span className="block truncate text-sm font-semibold">{f.name}</span>
                   {f.address ? <span className="block truncate text-xs text-muted-foreground">{f.address}</span> : null}
                 </span>
-                {alreadyAdded(places, f) ? <span className="shrink-0 text-xs text-primary">올림</span> : null}
+                {findSamePlace(places, f) ? <span className="shrink-0 text-xs text-primary">올림</span> : null}
               </button>
             </li>
           ))}

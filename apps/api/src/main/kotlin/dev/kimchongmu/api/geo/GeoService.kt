@@ -2,6 +2,7 @@ package dev.kimchongmu.api.geo
 
 import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.requireMember
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -95,7 +96,7 @@ class GeoService(private val places: PlacesClient, private val trips: TripReposi
 
     /** 여행 목적지 근처 추천 명소. 목적지(좌표나 도시 이름)가 없으면 빈 목록 */
     fun recommendations(tripId: Long, userId: Long): List<PlaceDetail> {
-        trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        trips.requireMember(tripId, userId)
         requireEnabled()
         val trip = trips.findById(tripId)!!
         val city = trip.city?.takeIf { it.isNotBlank() } ?: return emptyList()

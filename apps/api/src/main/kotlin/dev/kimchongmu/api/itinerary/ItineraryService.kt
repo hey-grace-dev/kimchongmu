@@ -10,6 +10,7 @@ import dev.kimchongmu.api.place.STATUS_CONFIRMED
 import dev.kimchongmu.api.realtime.TripEvent
 import dev.kimchongmu.api.trip.Trip
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.requireMember
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Service
@@ -50,13 +51,13 @@ class ItineraryService(
 ) {
 
     fun list(tripId: Long, userId: Long): List<ItineraryItem> {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         return items.listForTrip(tripId)
     }
 
     @Transactional
     fun add(tripId: Long, userId: Long, cmd: AddItineraryCommand): ItineraryItem {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val trip = trips.lockForUpdate(tripId)
         requireInTrip(trip, cmd.dayDate)
 
@@ -151,13 +152,10 @@ class ItineraryService(
         events.publishEvent(TripEvent.itinerary(TripEvent.ITINERARY_DELETED, item.tripId, itemId))
     }
 
-    private fun requireMember(tripId: Long, userId: Long) {
-        trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-    }
 
     private fun findForMember(itemId: Long, userId: Long): ItineraryItem {
         val item = items.findById(itemId) ?: throw NotFoundException("일정을 찾을 수 없어요")
-        trips.roleOf(item.tripId, userId) ?: throw NotFoundException("일정을 찾을 수 없어요")
+        trips.requireMember(item.tripId, userId, "일정을 찾을 수 없어요")
         return item
     }
 

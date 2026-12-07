@@ -7,6 +7,8 @@ import dev.kimchongmu.api.realtime.TripEvent
 import dev.kimchongmu.api.trip.Member
 import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.requireMember
+import dev.kimchongmu.api.trip.requireRole
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -51,13 +53,13 @@ class ExpenseService(
 ) {
 
     fun list(tripId: Long, userId: Long): List<Expense> {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         return expenses.listForTrip(tripId)
     }
 
     @Transactional
     fun create(tripId: Long, userId: Long, cmd: CreateExpenseCommand): Expense {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val trip = trips.findById(tripId)!!
         val title = cmd.title.trim()
         if (title.isEmpty()) throw BadRequestException("어디에 썼는지 적어 주세요")
@@ -76,23 +78,23 @@ class ExpenseService(
 
         val shares = people.zip(Settlement.splitEqually(cmd.amount, people.size)).toMap()
         val id = expenses.insert(tripId, title, cmd.amount, currency, cmd.rateToBase, cmd.payerId, userId, cmd.spentAt, shares)
-        events.publishEvent(TripEvent(tripId, TripEvent.EXPENSE_CREATED, mapOf("expenseId" to id)))
+        events.publishEvent(TripEvent.expense(TripEvent.EXPENSE_CREATED, tripId, id))
         return expenses.findById(id)!!
     }
 
     @Transactional
     fun delete(expenseId: Long, userId: Long) {
         val expense = expenses.findById(expenseId) ?: throw NotFoundException("지출을 찾을 수 없어요")
-        val role = trips.roleOf(expense.tripId, userId) ?: throw NotFoundException("지출을 찾을 수 없어요")
+        val role = trips.requireRole(expense.tripId, userId, "지출을 찾을 수 없어요")
         if (expense.createdBy != userId && expense.payer.userId != userId && role != ROLE_ORGANIZER) {
             throw ForbiddenException("기록한 사람·낸 사람·총무만 지울 수 있어요")
         }
         expenses.delete(expenseId)
-        events.publishEvent(TripEvent(expense.tripId, TripEvent.EXPENSE_DELETED, mapOf("expenseId" to expenseId)))
+        events.publishEvent(TripEvent.expense(TripEvent.EXPENSE_DELETED, expense.tripId, expenseId))
     }
 
     fun settlement(tripId: Long, userId: Long): SettlementView {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val trip = trips.findById(tripId)!!
         val members = trips.members(tripId)
         val inputs = expenses.listForTrip(tripId).map { e ->
@@ -110,7 +112,4 @@ class ExpenseService(
         return rates.latest(f, t) ?: throw NotFoundException("이 통화의 환율은 직접 입력해 주세요")
     }
 
-    private fun requireMember(tripId: Long, userId: Long) {
-        trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-    }
 }

@@ -26,10 +26,9 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon, MapIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
-import { ApiError, itemName, type ItineraryItem } from "@/lib/api";
-import { todayIso } from "@/lib/bookings";
-import { formatDay } from "@/lib/format";
-import { useDeleteItinerary, useMoveItinerary } from "@/lib/itineraryQueries";
+import { byItineraryOrder, itemName, type ItineraryItem } from "@/lib/api";
+import { formatDay, shortDate, todayIso, weekdayOf } from "@/lib/format";
+import { conflictMessage, useDeleteItinerary, useMoveItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PlacePhoto } from "@/components/PlacePhoto";
@@ -50,7 +49,7 @@ const dayId = (day: string) => `day:${day}`;
 
 function columnsOf(items: ItineraryItem[], days: string[]): Columns {
   const columns: Columns = Object.fromEntries(days.map((d) => [d, []]));
-  for (const item of [...items].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)) {
+  for (const item of [...items].sort(byItineraryOrder)) {
     columns[item.dayDate]?.push(item.id);
   }
   return columns;
@@ -60,10 +59,6 @@ function columnsOf(items: ItineraryItem[], days: string[]): Columns {
 function dayOf(columns: Columns, id: UniqueIdentifier): string | undefined {
   if (typeof id === "string" && id.startsWith("day:")) return id.slice(4);
   return Object.keys(columns).find((day) => columns[day].includes(id as number));
-}
-
-export function conflictMessage(e: unknown, fallback: string) {
-  return e instanceof ApiError && e.status === 409 ? "다른 사람이 먼저 바꿨어요. 최신 일정으로 맞췄어요" : fallback;
 }
 
 /**
@@ -241,13 +236,6 @@ export function ItineraryBoard({
   );
 }
 
-/** "2027-01-10" → { md: "1.10", weekday: "일" } (왼쪽 날짜 줄에 짧게) */
-function shortDay(day: string) {
-  const [y, m, d] = day.split("-").map(Number);
-  return { md: `${m}.${d}`, weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] };
-}
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-
 /**
  * 하루 = 한 줄. 왼쪽에 날짜(세로로 이어지는 타임라인), 오른쪽에 그날 일정이 위에서 아래로 쌓인다.
  * 날짜 칸은 스크롤해도 그 줄 안에서 위에 붙어 있어서(sticky) 지금 보는 일정이 며칠인지 늘 보인다.
@@ -278,7 +266,8 @@ function DayColumn({
   // 한 번에 두 칸씩 움직였다(브라우저로 확인).
   const { setNodeRef, isOver } = useDroppable({ id: dayId(day), disabled: ids.length > 0 });
   const headingId = `day-${day}`;
-  const { md, weekday } = shortDay(day);
+  const md = shortDate(day);
+  const weekday = weekdayOf(day);
   const hasRoute = ids.some((id) => byId.get(id)?.place?.lat != null);
   return (
     <section aria-labelledby={headingId} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3">

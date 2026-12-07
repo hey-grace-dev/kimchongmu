@@ -4,78 +4,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { FootprintsIcon, Maximize2Icon, NavigationIcon, Share2Icon, ShuffleIcon, TrainFrontIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
-import { itemName, type ItineraryItem } from "@/lib/api";
-import { googleDirectionsUrl } from "@/lib/directions";
-import { formatDay } from "@/lib/format";
-import { useMoveItinerary } from "@/lib/itineraryQueries";
+import type { ItineraryItem } from "@/lib/api";
+import { googleDirectionsUrl } from "@/lib/googleMaps";
+import { shareOrCopy } from "@/lib/share";
+import { formatDay, todayIso } from "@/lib/format";
+import { conflictMessage, useMoveItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
-import { distanceMeters, formatDistance, pinElement, useMapLibre, walkMinutes, type LatLng } from "@/components/map/useMapLibre";
+import { distanceMeters, formatDistance, pinElement, useMapLibre, walkMinutes } from "@/components/map/useMapLibre";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { conflictMessage } from "./ItineraryBoard";
-import { dayDirectionsUrl, itineraryText, shareOrCopy } from "@/lib/shareItinerary";
+import { ALL, dayColor, pathLength, shorterOrder, stopsOf, type Route, type Stop } from "./routePlan";
+import { dayDirectionsUrl, itineraryText } from "@/lib/shareItinerary";
 import { useCurrentTrip } from "../TripContext";
-
-type Stop = LatLng & { item: ItineraryItem; name: string };
-
-/** 날짜별 색. 1일차는 로고 남색, 2일차는 살구색, 그다음은 서로 잘 구분되는 진한 색. 흰 글씨가 잘 보이게 진하게 고른다 */
-const DAY_COLORS = ["#001850", "#e8582a", "#0f8a7e", "#7c3aed", "#c2410c", "#be185d", "#0369a1", "#4d7c0f"];
-const dayColor = (index: number) => DAY_COLORS[index % DAY_COLORS.length];
-
-/** "전체" 보기 */
-const ALL = "all";
-
-type Route = { color: string; stops: Stop[]; label: string };
-
-/** 그날 일정 중 지도에 찍을 수 있는 것(좌표가 있는 장소)만, 순서대로 */
-function stopsOf(items: ItineraryItem[], day: string): { stops: Stop[]; missing: number } {
-  const dayItems = items.filter((i) => i.dayDate === day).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-  const stops = dayItems.flatMap((item) =>
-    item.place?.lat != null && item.place?.lng != null ? [{ item, name: itemName(item), lat: item.place.lat, lng: item.place.lng }] : [],
-  );
-  return { stops, missing: dayItems.length - stops.length };
-}
-
-const pathLength = (path: LatLng[]) => path.slice(1).reduce((sum, p, i) => sum + distanceMeters(path[i], p), 0);
-
-/**
- * 더 짧은 순서 찾기. 첫 장소(보통 숙소·첫 일정)는 그대로 두고 나머지 순서만 바꾼다.
- * 1) 가장 가까운 곳부터 차례로 고르고(nearest neighbor) 2) 구간 두 개를 맞바꿔 줄어들면 바꾸기를 반복한다(2-opt).
- * 하루 일정은 많아야 십여 곳이라 이 정도로 충분히 좋은 답이 바로 나온다.
- */
-export function shorterOrder<T extends LatLng>(stops: T[]): T[] {
-  if (stops.length < 3) return stops;
-  const rest = stops.slice(1);
-  const path = [stops[0]];
-  while (rest.length > 0) {
-    const last = path[path.length - 1];
-    let best = 0;
-    rest.forEach((p, i) => {
-      if (distanceMeters(last, p) < distanceMeters(last, rest[best])) best = i;
-    });
-    path.push(rest.splice(best, 1)[0]);
-  }
-  let improved = true;
-  while (improved) {
-    improved = false;
-    for (let i = 1; i < path.length - 1; i++) {
-      for (let j = i + 1; j < path.length; j++) {
-        const candidate = [...path.slice(0, i), ...path.slice(i, j + 1).reverse(), ...path.slice(j + 1)];
-        if (pathLength(candidate) + 1 < pathLength(path)) {
-          path.splice(0, path.length, ...candidate);
-          improved = true;
-        }
-      }
-    }
-  }
-  return path;
-}
-
-/** 오늘 날짜 "2027-01-10" (휴대폰 시간 기준) */
-function localToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /**
  * 일정 지도
@@ -88,7 +28,7 @@ export function RouteView({ tripId, days, items, initialDay }: { tripId: number;
   // 처음: "동선"을 눌러 들어왔으면 그날, 여행 중이면 오늘, 아니면 전체
   const [day, setDay] = useState(() => {
     if (initialDay && days.includes(initialDay)) return initialDay;
-    const today = localToday();
+    const today = todayIso();
     if (days.includes(today)) return today;
     return ALL;
   });

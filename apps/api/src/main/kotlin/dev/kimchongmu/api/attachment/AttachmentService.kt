@@ -6,8 +6,9 @@ import dev.kimchongmu.api.common.ConflictException
 import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.realtime.TripEvent
-import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.isOrganizer
+import dev.kimchongmu.api.trip.requireMember
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -36,7 +37,7 @@ class AttachmentService(
     @Transactional
     fun upload(bookingId: Long, userId: Long, originalName: String?, content: ByteArray): Attachment {
         val booking = bookings.findById(bookingId) ?: throw NotFoundException("할 일을 찾을 수 없어요")
-        trips.roleOf(booking.tripId, userId) ?: throw NotFoundException("할 일을 찾을 수 없어요")
+        trips.requireMember(booking.tripId, userId, "할 일을 찾을 수 없어요")
 
         if (content.isEmpty()) throw BadRequestException("빈 파일이에요")
         if (content.size > MAX_FILE_BYTES) throw BadRequestException("파일은 5MB까지 올릴 수 있어요")
@@ -62,7 +63,7 @@ class AttachmentService(
     @Transactional
     fun delete(attachmentId: Long, userId: Long) {
         val attachment = findForMember(attachmentId, userId)
-        val isOrganizer = trips.roleOf(attachment.tripId, userId) == ROLE_ORGANIZER
+        val isOrganizer = trips.isOrganizer(attachment.tripId, userId)
         if (attachment.uploadedBy != userId && !isOrganizer) throw ForbiddenException("올린 사람이나 총무만 지울 수 있어요")
         attachments.delete(attachmentId)
         storage.delete(attachment.fileKey)
@@ -71,7 +72,7 @@ class AttachmentService(
 
     private fun findForMember(attachmentId: Long, userId: Long): Attachment {
         val attachment = attachments.findById(attachmentId) ?: throw NotFoundException("파일을 찾을 수 없어요")
-        trips.roleOf(attachment.tripId, userId) ?: throw NotFoundException("파일을 찾을 수 없어요")
+        trips.requireMember(attachment.tripId, userId, "파일을 찾을 수 없어요")
         return attachment
     }
 

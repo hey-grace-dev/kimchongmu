@@ -8,8 +8,9 @@ import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.push.BookingAssigned
 import dev.kimchongmu.api.realtime.TripEvent
-import dev.kimchongmu.api.trip.ROLE_ORGANIZER
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.isOrganizer
+import dev.kimchongmu.api.trip.requireMember
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -42,14 +43,14 @@ class BookingService(
 
     /** 목록 + 바우처. 바우처는 여행 전체를 한 번에 읽어 예약별로 나눈다 (쿼리 2번, N+1 방지) */
     fun list(tripId: Long, userId: Long): List<BookingView> {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val files = attachments.listForTrip(tripId)
         return bookings.listForTrip(tripId).map { BookingView(it, files[it.id].orEmpty()) }
     }
 
     @Transactional
     fun create(tripId: Long, userId: Long, fields: BookingFields): BookingView {
-        requireMember(tripId, userId)
+        trips.requireMember(tripId, userId)
         val valid = validate(tripId, fields)
         val id = bookings.insert(tripId, valid, userId)
         events.publishEvent(TripEvent.booking(TripEvent.BOOKING_CREATED, tripId, id))
@@ -82,7 +83,7 @@ class BookingService(
     @Transactional
     fun delete(bookingId: Long, userId: Long) {
         val booking = findForMember(bookingId, userId)
-        val isOrganizer = trips.roleOf(booking.tripId, userId) == ROLE_ORGANIZER
+        val isOrganizer = trips.isOrganizer(booking.tripId, userId)
         if (booking.createdBy != userId && !isOrganizer) throw ForbiddenException("만든 사람이나 총무만 지울 수 있어요")
         // attachments 행은 ON DELETE CASCADE로 지워지지만 파일 내용(stored_files)은 따로 지워야 남지 않는다
         attachments.fileKeysForBooking(bookingId).forEach(storage::delete)
@@ -110,14 +111,11 @@ class BookingService(
 
     private fun view(bookingId: Long) = BookingView(bookings.findById(bookingId)!!, attachments.listForBooking(bookingId))
 
-    private fun requireMember(tripId: Long, userId: Long) {
-        trips.roleOf(tripId, userId) ?: throw NotFoundException("여행을 찾을 수 없어요")
-    }
 
     /** 할 일을 찾고, 그 할 일이 속한 여행의 멤버인지 확인한다. 아니면 할 일이 없는 것처럼 404 */
     private fun findForMember(bookingId: Long, userId: Long): Booking {
         val booking = bookings.findById(bookingId) ?: throw NotFoundException("할 일을 찾을 수 없어요")
-        trips.roleOf(booking.tripId, userId) ?: throw NotFoundException("할 일을 찾을 수 없어요")
+        trips.requireMember(booking.tripId, userId, "할 일을 찾을 수 없어요")
         return booking
     }
 }

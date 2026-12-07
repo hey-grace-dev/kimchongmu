@@ -5,8 +5,9 @@ import Link from "next/link";
 import { ArrowLeftIcon, CarTaxiFrontIcon, CloudDownloadIcon, ClockIcon, FileTextIcon, MapIcon, XIcon } from "lucide-react";
 import { itemName, type ItineraryItem } from "@/lib/api";
 import { useBookings } from "@/lib/bookingQueries";
-import { bookingTypeOf, todayIso } from "@/lib/bookings";
-import { daysBetween, formatDay } from "@/lib/format";
+import { bookingTypeOf } from "@/lib/bookings";
+import { daysBetween, formatDay, todayIso } from "@/lib/format";
+import { googleSearchUrl } from "@/lib/googleMaps";
 import { useItinerary } from "@/lib/itineraryQueries";
 import { useOfflineSavedAt } from "@/lib/offline";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,7 @@ function useNowHHMM(): string {
 function mapLink(item: ItineraryItem): string | null {
   if (item.place?.mapUrl) return item.place.mapUrl;
   const query = item.place?.localAddress ?? item.place?.address ?? item.place?.name;
-  return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : null;
+  return query ? googleSearchUrl(query) : null;
 }
 
 /**

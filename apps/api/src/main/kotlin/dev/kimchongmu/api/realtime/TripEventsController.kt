@@ -1,8 +1,8 @@
 package dev.kimchongmu.api.realtime
 
 import dev.kimchongmu.api.auth.AuthUser
-import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.trip.requireMember
 import org.springframework.http.CacheControl
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -23,7 +23,7 @@ class TripEventsController(private val trips: TripRepository, private val hub: T
 
     @GetMapping("/api/trips/{tripId}/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun events(user: AuthUser, @PathVariable tripId: Long): ResponseEntity<SseEmitter> {
-        trips.roleOf(tripId, user.id) ?: throw NotFoundException("여행을 찾을 수 없어요")
+        trips.requireMember(tripId, user.id)
         return ResponseEntity.ok()
             // no-transform: 앞단(Next.js 프록시, CDN)이 이 응답을 gzip으로 압축하지 않게 한다.
             // 압축기는 압축할 만큼 모일 때까지 이벤트를 붙잡아 두어, 브라우저에 실시간으로 오지 않는다.
