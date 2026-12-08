@@ -52,7 +52,7 @@ export function EditDatesDrawer({ open, onOpenChange }: DrawerProps) {
               <DrawerTitle>여행 기간</DrawerTitle>
               <DrawerDescription className="break-keep">가는 날과 오는 날을 눌러 주세요. 일정 탭의 날짜가 따라 바뀌어요.</DrawerDescription>
             </DrawerHeader>
-            <div className="px-4">
+            <div className="px-5">
               <DateRangePicker id="edit-dates" defaultStart={trip.startDate} defaultEnd={trip.endDate} defaultOpen />
             </div>
             <DrawerFooter>
@@ -112,7 +112,7 @@ function DestinationForm({ onDone }: { onDone: () => void }) {
         <DrawerTitle>어디로 가나요</DrawerTitle>
         <DrawerDescription className="break-keep">도시를 검색해서 고르면 추천 장소와 지도가 그곳으로 바뀌어요.</DrawerDescription>
       </DrawerHeader>
-      <div className="px-4">
+      <div className="px-5">
         {geoEnabled ? (
           <PlaceSearch
             id="edit-city"

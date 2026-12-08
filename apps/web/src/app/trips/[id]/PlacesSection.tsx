@@ -240,7 +240,12 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
           {confirmed.length > 0 ? (
             <div className="flex flex-col gap-2">
               <h3 className="text-xs font-semibold text-primary">확정 {confirmed.length}곳</h3>
-              {confirmed.map((p) => card(p))}
+              {/* 확정도 계속 쌓이니 후보처럼 5곳부터 3곳씩 묶어 옆으로 넘긴다 */}
+              {confirmed.length >= 5 ? (
+                <CandidatePages items={confirmed} render={(p) => card(p, false)} label="확정된 곳" />
+              ) : (
+                confirmed.map((p) => card(p))
+              )}
             </div>
           ) : null}
           {candidates.length > 0 ? (

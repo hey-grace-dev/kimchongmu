@@ -42,7 +42,7 @@ export function PlaceEmojiDrawer({ tripId, place, onClose }: { tripId: number; p
               <DrawerTitle>{place.name} 이모지</DrawerTitle>
               <DrawerDescription>사진이 없을 때 카드에 보여요.</DrawerDescription>
             </DrawerHeader>
-            <div className="px-4">
+            <div className="px-5">
               <EmojiPicker value={place.emoji} onChange={(emoji) => save(place, emoji)} label={`${place.name} 이모지`} />
             </div>
             <DrawerFooter>
