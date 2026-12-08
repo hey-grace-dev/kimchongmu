@@ -37,7 +37,7 @@ export function PlaceInfoDrawer({ place, open, onClose, existing, scheduled, mod
     <Drawer open={open} onOpenChange={(next) => !next && onClose()}>
       <DrawerContent>
         {place ? (
-          <div className="mx-auto w-full max-w-md min-w-0 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]" aria-label="고른 장소">
+          <div className="mx-auto w-full max-w-md min-w-0 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" aria-label="고른 장소">
             {place.placeId ? <PlacePhoto googlePlaceId={place.placeId} className="h-40 w-full rounded-lg" /> : null}
             <p className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", place.placeId && "mt-3")}>
               {categoryOf(place.category).label}

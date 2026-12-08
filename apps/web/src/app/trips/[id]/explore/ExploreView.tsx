@@ -11,13 +11,21 @@ import { daysBetween, formatDay } from "@/lib/format";
 import { useAddItinerary, useItinerary, useLocateItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
 import { distanceMeters, pinElement, useMapLibre, type LatLng } from "@/components/map/useMapLibre";
-import { useGeoEnabled } from "@/components/PlaceSearch";
+import { PlaceSearch, useGeoEnabled } from "@/components/PlaceSearch";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentTrip } from "../TripContext";
 import { findSamePlace, fromGeo, fromSaved, type Found } from "./found";
 import { PlaceInfoDrawer } from "./PlaceInfoDrawer";
+
+/** 저장 요청이 너무 오래 걸리면(서버가 잠들어 깨는 중 등) 스피너를 멈추고 다시 누를 수 있게 한다 */
+const SAVE_TIMEOUT_MS = 20_000;
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), SAVE_TIMEOUT_MS)),
+  ]);
+}
 
 const RESULT_COLOR = "#e11d48"; // 검색 결과: 진한 분홍 (이미 올린 후보의 남색과 구분)
 const SAVED_COLORS = { confirmed: "#001850", candidate: "#7b8fd8" };
@@ -277,14 +285,16 @@ export function ExploreView() {
     if (!selected || !locItem) return;
     setAdding(true);
     try {
-      await locate.mutateAsync({
-        item: locItem,
-        location: { lat: selected.lat, lng: selected.lng, address: selected.address ? `${selected.name} · ${selected.address}` : selected.name },
-      });
+      await withTimeout(
+        locate.mutateAsync({
+          item: locItem,
+          location: { lat: selected.lat, lng: selected.lng, address: selected.address ? `${selected.name} · ${selected.address}` : selected.name },
+        }),
+      );
       toast.success(`"${itemName(locItem)}" 위치를 정했어요`);
       router.push(`/trips/${trip.id}/itinerary`);
-    } catch {
-      toast.error("위치를 정하지 못했어요");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message === "timeout" ? "응답이 늦어요. 잠시 후 다시 눌러 주세요" : "위치를 정하지 못했어요");
       setAdding(false);
     }
   }
@@ -292,6 +302,11 @@ export function ExploreView() {
   async function addSelected() {
     if (!selected) return;
     if (locItem) return locateSelected();
+    // 위치 모드인데 일정을 아직 못 받았으면(또는 지워진 일정) 후보로 잘못 올리지 않는다
+    if (itemParam) {
+      toast.error(items === undefined ? "일정을 불러오는 중이에요. 잠시 후 다시 눌러 주세요" : "위치를 정할 일정을 찾지 못했어요");
+      return;
+    }
     if (day) return addSelectedToDay();
     setAdding(true);
     try {
@@ -329,14 +344,22 @@ export function ExploreView() {
 
       {geoEnabled ? (
         <form onSubmit={onSubmit} className="mt-4 flex gap-2" role="search">
-          <Input
-            aria-label="장소 검색"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={itemParam ? "주소나 장소 이름 (예: 호텔 이름)" : "딤섬, 야경, 카페 … 이름이나 종류"}
-            enterKeyHint="search"
-            maxLength={100}
-          />
+          {/* 적는 동안 아래에 추천 목록(자동완성). 고르면 그곳으로, 엔터·검색 버튼은 근처 결과를 모두 지도에 */}
+          <div className="min-w-0 flex-1">
+            <PlaceSearch
+              kind="place"
+              ariaLabel="장소 검색"
+              bias={start}
+              placeholder={itemParam ? "주소나 장소 이름 (예: 호텔 이름)" : "딤섬, 야경, 카페 … 이름이나 종류"}
+              onTextChange={setQuery}
+              onPick={(place) => {
+                const f = fromGeo(place);
+                if (!f) return;
+                setResults((list) => [f, ...list.filter((r) => r.key !== f.key)]);
+                pick(f);
+              }}
+            />
+          </div>
           <Button type="submit" disabled={searching} aria-label="검색">
             {searching ? <Spinner /> : <SearchIcon />}
           </Button>

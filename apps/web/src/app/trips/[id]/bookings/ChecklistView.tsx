@@ -37,8 +37,8 @@ export function ChecklistView({ tripId }: { tripId: number }) {
 
   return (
     <div className="flex flex-col gap-8 pb-4">
-      <ChecklistSection tripId={tripId} personal={false} title="공용 준비물" hint="한 명만 챙기면 돼요" items={items.filter((i) => !i.personal)} />
-      <ChecklistSection tripId={tripId} personal title="내 준비물" hint="나만 보여요" items={items.filter((i) => i.personal)} />
+      <ChecklistSection tripId={tripId} personal={false} title="공용 준비물" items={items.filter((i) => !i.personal)} />
+      <ChecklistSection tripId={tripId} personal title="내 준비물" items={items.filter((i) => i.personal)} />
     </div>
   );
 }
@@ -47,13 +47,11 @@ function ChecklistSection({
   tripId,
   personal,
   title,
-  hint,
   items,
 }: {
   tripId: number;
   personal: boolean;
   title: string;
-  hint: string;
   items: ChecklistItem[];
 }) {
   const add = useAddChecklistItem(tripId);
@@ -82,7 +80,7 @@ function ChecklistSection({
   return (
     <section aria-label={title}>
       <h2 className="text-xs font-extrabold text-muted-foreground">
-        {title} · {hint}
+        {title}
       </h2>
 
       <ul className="mt-1 divide-y divide-border">
@@ -166,7 +164,7 @@ function ChecklistSection({
           disabled={suggested.isPending}
           onClick={() => suggested.mutate(personal, { onError: () => toast.error("넣지 못했어요") })}
         >
-          <SparklesIcon /> 추천 준비물 넣기
+          <SparklesIcon className="text-point" /> 추천 준비물 넣기
         </Button>
       ) : null}
     </section>

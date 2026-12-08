@@ -109,7 +109,7 @@ export function AddPlaceDrawer({
             <DrawerDescription>친구들이 투표하고, 총무가 확정해요.</DrawerDescription>
           </DrawerHeader>
 
-          <div className="flex flex-col gap-4 px-4">
+          <div className="flex min-w-0 flex-col gap-5 px-5 pb-2">
             <Link
               href={`/trips/${tripId}/explore`}
               onClick={() => setOpen(false)}
@@ -182,7 +182,8 @@ export function AddPlaceDrawer({
             </div>
           </div>
 
-          <DrawerFooter>
+          {/* 칸이 많아 길다: 올리기 버튼은 스크롤해도 늘 아래에 보이게 */}
+          <DrawerFooter className="sticky bottom-0 z-10 border-t border-border bg-popover">
             <Button type="submit" size="lg" className="w-full" disabled={submitting}>
               {submitting ? <Spinner /> : null}
               {submitting ? "올리는 중…" : "후보로 올리기"}

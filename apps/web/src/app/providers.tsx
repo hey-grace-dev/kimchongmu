@@ -22,6 +22,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
             // 그러면 서비스 워커가 저장해 둔 데이터를 돌려줄 기회가 없다.
             networkMode: "offlineFirst",
           },
+          // 저장(추가·수정·삭제) 요청은 휴대폰이 "오프라인"으로 잡혀도 기다리지 않고 바로 보낸다.
+          // 기본값("online")은 연결될 때까지 요청을 멈춰 둬서 버튼 스피너가 끝없이 돈다. 실패하면 바로 오류 안내가 뜨는 편이 낫다
+          mutations: { networkMode: "always" },
         },
       }),
   );

@@ -26,6 +26,8 @@ type Props = {
   onTextChange?: (text: string) => void;
   onPick: (place: GeoPlace) => void;
   defaultValue?: string;
+  /** 보이는 라벨이 없을 때 읽어 줄 이름 */
+  ariaLabel?: string;
 };
 
 /**
@@ -33,7 +35,7 @@ type Props = {
  * - 0.3초 동안 입력이 멈췄을 때만 묻는다(글자마다 묻지 않게: 무료 한도와 휴대폰 데이터를 아끼려고)
  * - 늦게 도착한 예전 검색 결과가 최신 결과를 덮지 않도록, 마지막 요청의 결과만 쓴다
  */
-export function PlaceSearch({ id, kind, placeholder, bias, onTextChange, onPick, defaultValue }: Props) {
+export function PlaceSearch({ id, kind, placeholder, bias, onTextChange, onPick, defaultValue, ariaLabel }: Props) {
   const [text, setText] = useState(defaultValue ?? "");
   const [suggestions, setSuggestions] = useState<GeoSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -78,6 +80,9 @@ export function PlaceSearch({ id, kind, placeholder, bias, onTextChange, onPick,
         id={id}
         value={text}
         autoComplete="off"
+        aria-label={ariaLabel}
+        enterKeyHint="search"
+        maxLength={100}
         role="combobox"
         aria-expanded={open && suggestions.length > 0}
         aria-autocomplete="list"
@@ -90,6 +95,8 @@ export function PlaceSearch({ id, kind, placeholder, bias, onTextChange, onPick,
           onTextChange?.(e.target.value);
         }}
         onFocus={() => setOpen(true)}
+        // 엔터로 바로 검색하면(바깥 form 제출) 추천 목록은 닫는다
+        onKeyDown={(e) => e.key === "Enter" && setOpen(false)}
         // 목록을 누르는 동안 칸이 포커스를 잃어 목록이 먼저 닫히지 않게 조금 늦게 닫는다
         onBlur={() => setTimeout(() => setOpen(false), 150)}
       />

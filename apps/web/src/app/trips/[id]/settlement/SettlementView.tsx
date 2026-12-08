@@ -53,7 +53,7 @@ export function SettlementView() {
           <section className="mt-6 rounded-lg border border-border bg-card p-4" aria-label="송금 목록">
             <p className="text-sm text-muted-foreground">총 지출 {formatMoney(settlement.totalSpent, base)}</p>
             {settlement.transfers.length === 0 ? (
-              <p className="mt-2 font-semibold">보낼 돈이 없어요. 모두 똑같이 냈어요</p>
+              <p className="mt-2 font-semibold">보낼 돈 없음</p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2">
                 {settlement.transfers.map((t, i) => {
