@@ -3,14 +3,22 @@
 @import "shadcn/tailwind.css"; /* shadcn 컴포넌트가 쓰는 data-open 같은 상태 변형 */
 
 /*
+ * 다크 모드를 쓰지 않는다. Tailwind의 dark:는 기본으로 휴대폰 설정을 따르므로,
+ * .dark 클래스가 있을 때만 켜지게 바꿔 둔다 (.dark는 어디에도 붙이지 않는다 → shadcn 컴포넌트의 dark: 스타일도 꺼진다).
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
  * 김총무 디자인 토큰
  * - 원시 값(palette)과 의미 토큰(semantic)을 나눈다.
- * - 컴포넌트는 의미 토큰만 사용한다. 다크 모드는 의미 토큰만 바꾼다.
+ * - 컴포넌트는 의미 토큰만 사용한다.
  * - shadcn/ui 컴포넌트가 쓰는 이름(--background, --muted 등)도 아래에서 우리 토큰에 연결한다.
  *   그래서 shadcn 컴포넌트를 추가해도 김총무의 남색(로고 색)과 모양으로 보인다.
- * - 다크 모드는 휴대폰 설정(prefers-color-scheme)을 따른다. (Tailwind의 dark: 기본 동작과 같음)
+ * - 다크 모드는 쓰지 않는다. 휴대폰이 어두운 모드여도 밝은 화면 그대로 보인다.
  */
 :root {
+  /* 입력칸·스크롤 막대 같은 브라우저 기본 부품도 밝은 모양으로 */
+  color-scheme: light;
   /* palette */
   /* 남색: 로고 색(#001850)에서 뽑은 단계. 900이 로고 그대로 */
   --palette-navy-50: #f2f4fb;
@@ -54,7 +62,7 @@
   --primary-hover: var(--palette-navy-950);
   --primary-soft: var(--palette-navy-50);
   --on-primary: var(--palette-gray-0);
-  /* 여행 첫 화면 머리(남색 띠). 다크 모드에서도 로고 남색 계열을 지킨다 */
+  /* 여행 첫 화면 머리(남색 띠) */
   --hero: var(--palette-navy-900);
   --on-hero: var(--palette-gray-0);
   /*
@@ -93,28 +101,6 @@
   --input: var(--border);
   --ring: var(--primary);
   --radius: var(--radius-md);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* 어두운 화면도 남색 기운이 도는 밤하늘 색으로 */
-    --bg: #0a1128;
-    --bg-subtle: #131c3a;
-    --surface: #131c3a;
-    --border: #27325a;
-    --text: var(--palette-gray-50);
-    --text-muted: var(--palette-gray-400);
-    --text-subtle: var(--palette-gray-400); /* 어두운 바탕에서는 밝은 회색이어야 읽힌다 */
-    /* 어두운 바탕에서 남색은 안 보이니 밝은 하늘빛 남색을 쓴다. 그 위 글자는 로고 남색 (9:1) */
-    --primary: var(--palette-navy-300);
-    --primary-hover: var(--palette-navy-200);
-    --on-primary: var(--palette-navy-900);
-    --primary-soft: #1a2550;
-    --hero: #0f1d4a;
-    --point: var(--palette-coral-400);
-    --point-soft: #3a2124;
-    --point-strong: var(--palette-coral-300);
-  }
 }
 
 @theme inline {
