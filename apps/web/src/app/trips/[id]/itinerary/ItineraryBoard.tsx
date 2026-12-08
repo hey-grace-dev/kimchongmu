@@ -24,7 +24,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { FootprintsIcon, GripVerticalIcon, MapIcon, PlusIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
+import { FootprintsIcon, GripVerticalIcon, MapIcon, NavigationIcon, PlusIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { byItineraryOrder, itemAddress, itemName, itemPoint, type ItineraryItem } from "@/lib/api";
 import { formatDay, shortDate, todayIso, weekdayOf } from "@/lib/format";
@@ -33,7 +33,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { distanceMeters, formatDistance, walkMinutes } from "@/components/map/useMapLibre";
 import { dayColor } from "./routePlan";
-import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
+import { SwipeAction, SwipeLink, SwipeRow } from "@/components/SwipeRow";
+import { directionsFromHereUrl } from "@/lib/googleMaps";
 import { ItemDrawer } from "./ItemDrawer";
 
 /** 왼쪽으로 밀어 삭제 버튼이 보이는 카드(한 번에 하나)와 삭제. 날짜 줄을 거치지 않고 카드에 바로 준다 */
@@ -403,7 +404,7 @@ function DayColumn({
   );
 }
 
-/** 일정 카드 하나: 손잡이로 끌어 옮기고, 왼쪽으로 밀면 삭제 버튼이 나온다 */
+/** 일정 카드 하나: 손잡이로 끌어 옮기고, 왼쪽으로 밀면 길찾기(지금 위치에서 여기까지)·빼기 버튼이 나온다 */
 function SortableItem({
   item,
   onOpen,
@@ -421,6 +422,8 @@ function SortableItem({
     id: item.id,
   });
   const { swipedId, setSwipedId, remove } = useContext(SwipeContext);
+  // 지금 내 위치에서 이 일정까지 구글 지도 길찾기 (위치가 없으면 이름·주소로 찾는다)
+  const directions = directionsFromHereUrl({ point: itemPoint(item), query: itemAddress(item) ? `${itemName(item)} ${itemAddress(item)}` : item.place ? itemName(item) : null });
   return (
     <li
       ref={setNodeRef}
@@ -430,10 +433,23 @@ function SortableItem({
       <SwipeRow
         open={swipedId === item.id}
         onOpenChange={(open) => setSwipedId(open ? item.id : null)}
+        count={directions ? 2 : 1}
         actions={
-          <SwipeAction aria-label={`${itemName(item)} 일정에서 빼기`} onFocus={() => setSwipedId(item.id)} onClick={() => remove(item)}>
-            <Trash2Icon />
-          </SwipeAction>
+          <>
+            {directions ? (
+              <SwipeLink
+                href={directions}
+                aria-label={`지금 위치에서 ${itemName(item)}까지 길찾기`}
+                onFocus={() => setSwipedId(item.id)}
+                onClick={() => setSwipedId(null)}
+              >
+                <NavigationIcon />
+              </SwipeLink>
+            ) : null}
+            <SwipeAction aria-label={`${itemName(item)} 일정에서 빼기`} onFocus={() => setSwipedId(item.id)} onClick={() => remove(item)}>
+              <Trash2Icon />
+            </SwipeAction>
+          </>
         }
       >
       <ItemCard

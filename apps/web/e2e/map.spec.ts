@@ -50,6 +50,19 @@ test("동선 지도 - 순서·거리·길찾기, 최소 거리로 재배치", as
   const names = route.locator("li span.truncate.font-semibold");
   await expect(names).toHaveText(["숙소", "딤섬집", "피크", "트램역"]);
 
+  // 일정 카드를 왼쪽으로 밀면 "지금 위치에서 여기까지" 구글 지도 길찾기 버튼이 나온다
+  const card = route.getByRole("listitem").filter({ hasText: "피크" }).first();
+  const box = (await card.boundingBox())!;
+  const y = box.y + 30;
+  await page.mouse.move(box.x + box.width - 20, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 90, y, { steps: 5 });
+  await page.mouse.move(box.x + box.width - 170, y, { steps: 5 });
+  await page.mouse.up();
+  const toHere = page.getByRole("link", { name: "지금 위치에서 피크까지 길찾기" });
+  await expect(toHere).toHaveAttribute("href", /google\.com\/maps\/dir\/\?api=1&destination=22\.271/);
+  await expect(page.getByRole("link", { name: "지금 위치에서 첫 장소까지" })).toHaveCount(0);
+
   // 전체 보기: 날짜 줄 목록 → 날짜 칸의 "동선"을 누르면 그날로 돌아온다
   await page.getByRole("tab", { name: "전체" }).click();
   await expect(route).toHaveCount(0);

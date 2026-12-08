@@ -1,12 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDaysIcon, MapPinIcon, PencilIcon, Share2Icon, type LucideIcon } from "lucide-react";
-import { shareInvite } from "@/lib/invite";
+import { CalendarDaysIcon, MapPinIcon, PencilIcon, type LucideIcon } from "lucide-react";
 import { formatDateRangeShort } from "@/lib/format";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { InviteShare } from "./InviteShare";
 import { PlacesSection } from "./PlacesSection";
 import { NextTodo, TripHero } from "./TripDashboard";
@@ -62,14 +60,10 @@ export function TripHome() {
         <PlacesSection tripId={trip.id} isOrganizer={isOrganizer} center={center} />
 
         <section className="mt-8" aria-labelledby="members-title">
-          <div className="flex items-center justify-between">
-            <h2 id="members-title" className="text-[19px] font-extrabold">
-              멤버 {trip.members.length}명
-            </h2>
-            <Button variant="ghost" size="sm" className="text-point-strong" onClick={() => void shareInvite(trip.inviteCode, trip.title)}>
-              <Share2Icon /> 초대
-            </Button>
-          </div>
+          {/* 초대는 바로 아래 "친구 초대하기" 버튼 하나로 */}
+          <h2 id="members-title" className="text-[19px] font-extrabold">
+            멤버 {trip.members.length}명
+          </h2>
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-3">
             {trip.members.map((m) => (
               <li key={m.id} className="flex w-14 flex-col items-center gap-1 text-center">

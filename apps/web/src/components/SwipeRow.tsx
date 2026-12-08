@@ -108,23 +108,26 @@ export function SwipeRow({
   );
 }
 
+type Tone = "danger" | "primary" | "point";
+const actionClass = (tone: Tone, className?: string) =>
+  cn(
+    "flex size-12 shrink-0 items-center justify-center rounded-full shadow-md active:scale-95 [&_svg]:size-5",
+    tone === "danger" && "bg-danger text-white",
+    tone === "primary" && "bg-primary text-on-primary",
+    tone === "point" && "bg-point text-on-point",
+    className,
+  );
+
+/** 밀기 줄의 동그란 링크 (바깥 앱·사이트로 여는 것. 예: 구글 지도 길찾기) */
+export function SwipeLink({ tone = "primary", className, ...props }: ComponentProps<"a"> & { tone?: Tone }) {
+  return <a target="_blank" rel="noopener noreferrer" {...props} className={actionClass(tone, className)} />;
+}
+
 /** 밀기 줄의 동그란 버튼. tone: danger(빨강) / primary(남색) / point(살구) */
 export function SwipeAction({
   tone = "danger",
   className,
   ...props
-}: ComponentProps<"button"> & { tone?: "danger" | "primary" | "point" }) {
-  return (
-    <button
-      type="button"
-      {...props}
-      className={cn(
-        "flex size-12 shrink-0 items-center justify-center rounded-full shadow-md active:scale-95 [&_svg]:size-5",
-        tone === "danger" && "bg-danger text-white",
-        tone === "primary" && "bg-primary text-on-primary",
-        tone === "point" && "bg-point text-on-point",
-        className,
-      )}
-    />
-  );
+}: ComponentProps<"button"> & { tone?: Tone }) {
+  return <button type="button" {...props} className={actionClass(tone, className)} />;
 }

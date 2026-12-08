@@ -23,6 +23,13 @@ export function googleSearchUrl(query: string): string {
  * - 출발지를 비우면 지금 내 위치에서 출발한다.
  * - 들르는 곳(waypoints)은 최대 9곳까지 받는다(휴대폰 브라우저는 3곳까지만 보일 수 있다). 넘치면 앞에서부터 9곳.
  */
+/** 지금 내 위치에서 한 곳까지 구글 지도 길찾기. 좌표가 있으면 좌표로, 없으면 이름·주소로 */
+export function directionsFromHereUrl(to: { point?: LatLng | null; query?: string | null }): string | null {
+  if (to.point) return googleDirectionsUrl([to.point], { fromHere: true });
+  if (!to.query) return null;
+  return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination: to.query }).toString()}`;
+}
+
 export function googleDirectionsUrl(stops: LatLng[], { fromHere = false } = {}): string | null {
   if (stops.length === 0 || (!fromHere && stops.length < 2)) return null;
   const at = (p: LatLng) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
