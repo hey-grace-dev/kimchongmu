@@ -49,9 +49,13 @@ function HomeSkeleton() {
         <OnHero className="h-4 w-40" />
         <OnHero className="mt-3 h-8 w-3/4" />
         <OnHero className="mt-3 h-7 w-20 rounded-full" />
+        {/* 요약 박스는 실제와 같은 모양·이름으로, 숫자 자리만 막대 */}
         <div className="mt-5 grid grid-cols-4 gap-2">
-          {[0, 1, 2, 3].map((i) => (
-            <OnHero key={i} className="h-[60px] rounded-2xl" />
+          {["후보", "일정", "할 일", "정산"].map((label) => (
+            <div key={label} className="flex h-[60px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-white/10">
+              <span className="text-[11px] text-on-hero/70">{label}</span>
+              <OnHero className="h-4 w-8" />
+            </div>
           ))}
         </div>
       </section>
@@ -78,7 +82,11 @@ function ItinerarySkeleton() {
   return (
     <>
       <section className="relative -mx-5 -mt-6 h-[320px] bg-primary-soft">
-        <Skeleton className="absolute top-4 left-4 h-[60px] w-44 rounded-2xl bg-primary/15" />
+        {/* 제목 박스는 실제와 같은 진한 남색으로 (옅게 그리면 박스가 투명해진 것처럼 보였다) */}
+        <div className="absolute top-4 left-4 w-44 rounded-2xl bg-hero px-3.5 py-2.5 shadow-lg shadow-primary/25">
+          <OnHero className="h-3 w-28" />
+          <p className="mt-1 text-lg leading-tight font-extrabold text-on-hero">일정</p>
+        </div>
         <Skeleton className="absolute bottom-10 left-3 h-10 w-28 rounded-full bg-background" />
       </section>
       <Sheet>
