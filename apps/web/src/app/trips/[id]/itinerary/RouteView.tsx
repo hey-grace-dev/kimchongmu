@@ -200,18 +200,12 @@ export function RouteMap({
 /** 동선 아래: 구글 지도 길찾기 */
 export function RouteActions({ stops }: { stops: Stop[] }) {
   const directions = googleDirectionsUrl(stops);
-  const nextUp = stops.length > 0 ? googleDirectionsUrl([stops[0]], { fromHere: true }) : null;
 
   return (
     <div className="mt-4 flex flex-col gap-2">
       {directions ? (
         <a href={directions} target="_blank" rel="noopener noreferrer" className={buttonVariants({ className: "w-full" })}>
           <NavigationIcon /> 구글 지도로 길찾기 (실제 길·대중교통)
-        </a>
-      ) : null}
-      {nextUp ? (
-        <a href={nextUp} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", className: "w-full" })}>
-          지금 위치에서 첫 장소까지
         </a>
       ) : null}
     </div>
