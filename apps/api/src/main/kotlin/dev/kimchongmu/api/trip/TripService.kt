@@ -105,6 +105,9 @@ class TripService(
 
     fun myTrips(userId: Long): List<TripListRow> = trips.listForUser(userId)
 
+    /** 여행별 일정 기록 (여행 id → 일정). 일정이 없는 여행은 빠진다 */
+    fun memories(userId: Long): Map<Long, List<MemoryStop>> = trips.memoryStops(userId).groupBy { it.tripId }
+
     /** 총무: 여행을 통째로 지운다 (모든 멤버에게서 사라진다). 멤버는 403, 멤버가 아니면 404 */
     @Transactional
     fun delete(tripId: Long, userId: Long) {

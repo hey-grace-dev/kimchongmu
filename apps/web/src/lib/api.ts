@@ -61,9 +61,11 @@ export type Trip = {
   localCurrency: string | null;
   myRole: Role;
   members: Member[];
+  /** 표지 사진 주소. 없으면 null (화면은 기본 남색) */
+  coverUrl: string | null;
 };
 
-export type TripSummary = Pick<Trip, "id" | "title" | "city" | "startDate" | "endDate" | "myRole" | "inviteCode"> & {
+export type TripSummary = Pick<Trip, "id" | "title" | "city" | "startDate" | "endDate" | "myRole" | "inviteCode" | "coverUrl"> & {
   memberCount: number;
 };
 
@@ -89,6 +91,26 @@ export const createTrip = (input: CreateTripInput) =>
 export const fetchMyTrips = () => apiFetch<TripSummary[]>("/api/trips");
 
 export const fetchTrip = (id: string | number) => apiFetch<Trip>(`/api/trips/${id}`);
+
+/** 지난 여행 기록: 여행마다 다녀온 일정 (날짜·순서대로). 일정이 없는 여행은 빠진다 */
+export type MemoryStop = { name: string; emoji: string | null; category: PlaceCategory | null; isPlace: boolean };
+export type TripMemory = { tripId: number; stops: MemoryStop[] };
+export const fetchMemories = () => apiFetch<TripMemory[]>("/api/trips/memories");
+
+/** 총무: 표지 사진 올리기·바꾸기 (multipart) */
+export async function uploadTripCover(tripId: number, image: Blob): Promise<Trip> {
+  const body = new FormData();
+  body.append("file", image, "cover.jpg");
+  const res = await fetch(`${API_BASE_URL}/api/trips/${tripId}/cover`, { method: "POST", credentials: "include", body });
+  if (!res.ok) throw new ApiError(res.status, `POST /api/trips/${tripId}/cover failed: ${res.status}`);
+  return (await res.json()) as Trip;
+}
+
+/** 총무: 표지 사진 지우기 (기본 남색으로) */
+export async function deleteTripCover(tripId: number): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/trips/${tripId}/cover`, { method: "DELETE", credentials: "include" });
+  if (!res.ok) throw new ApiError(res.status, `DELETE /api/trips/${tripId}/cover failed: ${res.status}`);
+}
 
 /** 총무: 여행 삭제 (모든 멤버에게서 사라진다). 응답 본문이 없어서(204) 직접 부른다 */
 export async function deleteTrip(tripId: number): Promise<void> {

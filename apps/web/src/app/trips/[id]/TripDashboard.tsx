@@ -11,6 +11,8 @@ import { formatMoney } from "@/lib/money";
 import { usePlaces } from "@/lib/placeQueries";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Character } from "@/components/brand/Brand";
+import { CoverBackdrop } from "@/components/CoverBackdrop";
+import { CoverPicker } from "./CoverPicker";
 import { useCurrentTrip } from "./TripContext";
 
 /** "여행까지 D-12" / "여행 중 2일차" / "여행이 끝났어요" */
@@ -94,29 +96,40 @@ function scrollToHash(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
  */
 export function TripHero({ facts, title }: { facts: ReactNode; title: string }) {
   const { countdown, stats } = useTripSummary();
+  const trip = useCurrentTrip();
+  const isOrganizer = trip.myRole === "organizer";
   return (
     <section
       aria-labelledby="trip-title"
       // 레이아웃의 바깥 여백(px-5, pt-6)을 넘어 화면 끝까지 칠한다
       className="relative -mx-5 -mt-6 overflow-hidden bg-hero px-5 pt-7 pb-14 text-on-hero"
     >
-      <Character onDark priority className="pointer-events-none absolute top-6 right-4 w-[88px] -rotate-3" />
-      <div className="pr-24 text-sm text-on-hero/75">{facts}</div>
-      <h1 id="trip-title" className="mt-1 pr-24 text-[26px] leading-tight font-extrabold break-keep">
+      {/* 표지 사진이 있으면 남색 위에 깔린다. 없으면 기본 남색 */}
+      <CoverBackdrop url={trip.coverUrl} />
+      <Character onDark priority className="pointer-events-none absolute top-6 right-4 w-[72px] -rotate-3" />
+      <div className="relative pr-20 text-sm text-on-hero/75">{facts}</div>
+      <h1 id="trip-title" className="relative mt-1 pr-20 text-[26px] leading-tight font-extrabold break-keep">
         {title}
       </h1>
-      {countdown ? (
-        <span className="mt-3 inline-flex rounded-full bg-point px-3 py-1 text-sm font-extrabold text-white">{countdown}</span>
+      {countdown || isOrganizer ? (
+        <div className="relative mt-3 flex items-center justify-between gap-2">
+          {countdown ? (
+            <span className="inline-flex rounded-full bg-point px-3 py-1 text-sm font-extrabold text-white">{countdown}</span>
+          ) : (
+            <span />
+          )}
+          {isOrganizer ? <CoverPicker /> : null}
+        </div>
       ) : null}
 
       {stats ? (
-        <ul className="mt-5 grid grid-cols-4 gap-2" aria-label="한눈에 보기">
+        <ul className="relative mt-5 grid grid-cols-4 gap-2" aria-label="한눈에 보기">
           {stats.map((s) => (
             <li key={s.label}>
               <Link
                 href={s.href}
                 onClick={(e) => scrollToHash(e, s.href)}
-                className="relative flex flex-col items-center rounded-2xl bg-white/10 px-1 py-2.5 text-center transition-colors hover:bg-white/15"
+                className="relative flex flex-col items-center rounded-2xl bg-white/10 px-1 backdrop-blur-sm py-2.5 text-center transition-colors hover:bg-white/15"
               >
                 <span className="text-[11px] text-on-hero/70">{s.label}</span>
                 <span className="mt-0.5 max-w-full truncate text-[15px] font-extrabold tabular-nums">{s.value}</span>
@@ -126,7 +139,7 @@ export function TripHero({ facts, title }: { facts: ReactNode; title: string }) 
           ))}
         </ul>
       ) : (
-        <Skeleton className="mt-5 h-[60px] w-full rounded-2xl bg-white/10" aria-label="한눈에 보기 불러오는 중" />
+        <Skeleton className="relative mt-5 h-[60px] w-full rounded-2xl bg-white/10" aria-label="한눈에 보기 불러오는 중" />
       )}
     </section>
   );

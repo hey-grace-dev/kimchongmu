@@ -88,3 +88,33 @@ export function daysUntil(from: string, to: string): number {
   };
   return Math.round((utc(to) - utc(from)) / 86_400_000);
 }
+
+/** 여행이 오늘 기준으로 어디쯤인지. 날짜가 없으면 "undated" */
+export type TripTiming =
+  | { kind: "upcoming"; days: number } // 시작까지 n일 (D-n)
+  | { kind: "ongoing"; day: number } // 여행 중 n일차
+  | { kind: "past" }
+  | { kind: "undated" };
+
+export function tripTiming(trip: { startDate: string | null; endDate: string | null }, today = todayIso()): TripTiming {
+  const { startDate: start, endDate: end } = trip;
+  if (!start) return { kind: "undated" };
+  if (today < start) return { kind: "upcoming", days: daysUntil(today, start) };
+  if (end && today > end) return { kind: "past" };
+  if (!end && today > start) return { kind: "past" };
+  return { kind: "ongoing", day: daysUntil(start, today) + 1 };
+}
+
+/** 짧은 D-day 표시: "D-12" / "D-DAY" / "여행 중" / "날짜 미정" / "다녀옴" */
+export function dDayLabel(timing: TripTiming): string {
+  switch (timing.kind) {
+    case "upcoming":
+      return timing.days === 0 ? "D-DAY" : `D-${timing.days}`;
+    case "ongoing":
+      return timing.day === 1 ? "D-DAY" : `${timing.day}일차`;
+    case "past":
+      return "다녀옴";
+    case "undated":
+      return "날짜 미정";
+  }
+}
