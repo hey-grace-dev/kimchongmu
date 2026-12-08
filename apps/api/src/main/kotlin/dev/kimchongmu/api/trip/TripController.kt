@@ -6,7 +6,10 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
+import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -14,8 +17,11 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
+import java.time.Duration
 import java.time.LocalDate
 
 /** 여행 만들기 요청. @Valid가 붙으면 규칙에 안 맞을 때 컨트롤러에 들어오기 전에 400을 돌려준다. */
@@ -63,6 +69,8 @@ data class TripResponse(
     val localCurrency: String?,
     val myRole: String,
     val members: List<MemberResponse>,
+    /** 표지 사진 주소. 없으면 null (화면은 기본 남색) */
+    val coverUrl: String?,
 )
 
 data class TripSummaryResponse(
@@ -75,11 +83,17 @@ data class TripSummaryResponse(
     val memberCount: Int,
     /** 내 여행 목록에서 바로 친구를 초대할 수 있게 (멤버라면 누구나 여행 화면에서도 보는 코드다) */
     val inviteCode: String,
+    val coverUrl: String?,
 )
+
+data class MemoryStopResponse(val name: String, val emoji: String?, val category: String?, val isPlace: Boolean)
+
+/** 지난 여행 기록: 여행마다 다녀온 일정 (날짜·순서대로) */
+data class TripMemoryResponse(val tripId: Long, val stops: List<MemoryStopResponse>)
 
 @RestController
 @RequestMapping("/api/trips")
-class TripController(private val service: TripService) {
+class TripController(private val service: TripService, private val covers: TripCoverService) {
 
     /** 여행 만들기. 만든 사람이 총무가 된다. */
     @PostMapping
@@ -96,9 +110,39 @@ class TripController(private val service: TripService) {
         service.myTrips(user.id).map {
             TripSummaryResponse(
                 it.trip.id, it.trip.title, it.trip.city, it.trip.startDate, it.trip.endDate, it.myRole, it.memberCount,
-                it.trip.inviteCode,
+                it.trip.inviteCode, it.trip.coverUrl(),
             )
         }
+
+    /** 내 여행들의 일정 기록 (날짜가 있는 여행만). 지난 여행 화면에서 쓴다 */
+    @GetMapping("/memories")
+    fun memories(user: AuthUser): List<TripMemoryResponse> =
+        service.memories(user.id).map { (tripId, stops) ->
+            TripMemoryResponse(tripId, stops.map { MemoryStopResponse(it.name, it.emoji, it.category, it.isPlace) })
+        }
+
+    /** 총무: 표지 사진 올리기·바꾸기 (multipart, 필드 이름 "file") */
+    @PostMapping("/{id}/cover", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun setCover(user: AuthUser, @PathVariable id: Long, @RequestParam("file") file: MultipartFile): TripResponse {
+        covers.set(id, user.id, file.bytes)
+        return service.detail(id, user.id).toResponse()
+    }
+
+    /** 총무: 표지 사진 지우기 (기본 남색으로) */
+    @DeleteMapping("/{id}/cover")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun removeCover(user: AuthUser, @PathVariable id: Long) = covers.remove(id, user.id)
+
+    /** 표지 사진 보기 (멤버만). 주소에 사진마다 다른 v=가 붙어 오래 들고 있어도 된다 */
+    @GetMapping("/{id}/cover")
+    fun cover(user: AuthUser, @PathVariable id: Long): ResponseEntity<ByteArray> {
+        val (mime, content) = covers.get(id, user.id)
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(mime))
+            .header("X-Content-Type-Options", "nosniff")
+            .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
+            .body(content)
+    }
 
     /** 여행 상세 (멤버만) */
     @GetMapping("/{id}")
@@ -139,4 +183,5 @@ private fun TripDetail.toResponse() = TripResponse(
     localCurrency = GeoService.currencyOf(trip.countryCode),
     myRole = myRole,
     members = members.map { MemberResponse(it.userId, it.nickname, it.avatarUrl, it.role) },
+    coverUrl = trip.coverUrl(),
 )

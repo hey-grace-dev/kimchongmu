@@ -13,14 +13,7 @@ export default function Home() {
         <Wordmark className="h-7" priority />
         <UserBar />
       </div>
-      <h1 className="mt-8 text-3xl leading-tight font-bold break-keep">
-        단체 여행,
-        <br />
-        카톡 링크 하나로 정리
-      </h1>
-      <p className="mt-3 text-text-muted">앱 설치 없이 친구들이 들어와 투표하고, 총무는 남은 일만 챙기면 돼요.</p>
-
-      {/* 로그인 전: 카카오 로그인 버튼 / 로그인 후: 내 여행 목록 + 새 여행 만들기 */}
+      {/* 로그인 전: 소개 + 카카오 로그인 버튼 / 로그인 후: 가장 빠른 여행 D-day + 내 여행 목록 + 새 여행 만들기 */}
       <HomeMain />
 
       <div className="mt-4 flex flex-col items-center gap-3">

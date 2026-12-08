@@ -18,7 +18,12 @@ data class Trip(
     val lat: Double? = null,
     val lng: Double? = null,
     val countryCode: String? = null,
+    /** 표지 사진 파일 키 (stored_files). 없으면 null */
+    val coverKey: String? = null,
 )
+
+/** 지난 여행 기록에 보여 줄 일정 한 줄 (장소면 이름·이모지·종류, 직접 적은 일정이면 제목만) */
+data class MemoryStop(val tripId: Long, val name: String, val emoji: String?, val category: String?, val isPlace: Boolean)
 
 data class Member(val userId: Long, val nickname: String, val avatarUrl: String?, val role: String)
 
@@ -41,6 +46,7 @@ class TripRepository(private val jdbc: JdbcTemplate) {
             lat = (rs.getObject("lat") as Number?)?.toDouble(),
             lng = (rs.getObject("lng") as Number?)?.toDouble(),
             countryCode = rs.getString("country_code")?.trim(),
+            coverKey = rs.getString("cover_key"),
         )
     }
 
@@ -97,6 +103,27 @@ class TripRepository(private val jdbc: JdbcTemplate) {
         jdbc.update("UPDATE trips SET city = ?, lat = ?, lng = ?, country_code = ? WHERE id = ?", city, lat, lng, countryCode, id)
     }
 
+    fun updateCover(id: Long, coverKey: String?) {
+        jdbc.update("UPDATE trips SET cover_key = ? WHERE id = ?", coverKey, id)
+    }
+
+    /** 내가 속한 여행 중 날짜가 있는 여행의 일정 (날짜·순서대로). 지난 여행 기록 화면에서 쓴다 */
+    fun memoryStops(userId: Long): List<MemoryStop> =
+        jdbc.query(
+            """
+            SELECT i.trip_id, COALESCE(p.name, i.title) AS name, p.emoji, p.category, (p.id IS NOT NULL) AS is_place
+            FROM itinerary_items i
+            JOIN trip_members m ON m.trip_id = i.trip_id AND m.user_id = ?
+            JOIN trips t ON t.id = i.trip_id AND t.end_date IS NOT NULL
+            LEFT JOIN places p ON p.id = i.place_id
+            ORDER BY i.trip_id, i.day_date, i.sort_order, i.id
+            """.trimIndent(),
+            { rs, _ ->
+                MemoryStop(rs.getLong("trip_id"), rs.getString("name"), rs.getString("emoji"), rs.getString("category"), rs.getBoolean("is_place"))
+            },
+            userId,
+        )
+
     fun findByInviteCode(code: String): Trip? =
         jdbc.query("SELECT * FROM trips WHERE invite_code = ?", tripMapper, code).firstOrNull()
 
@@ -139,9 +166,10 @@ class TripRepository(private val jdbc: JdbcTemplate) {
 
     /**
      * 여행을 통째로 지운다. 후보·투표·일정·예약·지출·준비물·멤버는 DB가 함께 지운다(ON DELETE CASCADE).
-     * 바우처 파일 내용(stored_files)은 키로만 이어져 있어 함께 지워지지 않으니 먼저 직접 지운다.
+     * 바우처·표지 사진 파일 내용(stored_files)은 키로만 이어져 있어 함께 지워지지 않으니 먼저 직접 지운다.
      */
     fun delete(tripId: Long) {
+        jdbc.update("DELETE FROM stored_files WHERE file_key = (SELECT cover_key FROM trips WHERE id = ?)", tripId)
         jdbc.update(
             """
             DELETE FROM stored_files WHERE file_key IN (
