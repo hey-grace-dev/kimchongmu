@@ -2,109 +2,33 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { FootprintsIcon, Maximize2Icon, NavigationIcon, Share2Icon, ShuffleIcon, TrainFrontIcon, XIcon } from "lucide-react";
+import { NavigationIcon, Share2Icon, ShuffleIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { ItineraryItem } from "@/lib/api";
 import { googleDirectionsUrl } from "@/lib/googleMaps";
 import { shareOrCopy } from "@/lib/share";
-import { formatDay, todayIso } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { conflictMessage, useMoveItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
-import { distanceMeters, formatDistance, pinElement, useMapLibre, walkMinutes } from "@/components/map/useMapLibre";
+import { formatDistance, pinElement, useMapLibre } from "@/components/map/useMapLibre";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { useTabSwipe } from "@/components/useTabSwipe";
-import { ALL, dayColor, pathLength, shorterOrder, stopsOf, type Route, type Stop } from "./routePlan";
+import { pathLength, shorterOrder, type Route, type Stop } from "./routePlan";
 import { dayDirectionsUrl, itineraryText } from "@/lib/shareItinerary";
 import { useCurrentTrip } from "../TripContext";
 
 /**
- * 일정 지도
- * - 전체: 여행 모든 날의 일정을 날짜별 색으로 한 지도에. 핀 번호는 그날 안의 순서. 날짜를 누르면 그날만 본다
- * - 하루: 그날 일정을 순서대로 번호 핀 + 선으로 잇고, 구간별 거리·도보 시간을 보여준다.
+ * 일정 지도 부품 (일정 화면 위쪽 지도, 전체화면 지도, 동선 아래 버튼)
  * - 선은 장소 사이를 곧게 이은 것(실제 길은 아님). 실제 길과 대중교통은 "구글 지도로 길찾기"로 연다.
  * - 더 짧은 순서가 있으면 제안하고, 누르면 그 순서로 바꾼다.
  */
-export function RouteView({ tripId, days, items, initialDay }: { tripId: number; days: string[]; items: ItineraryItem[]; initialDay?: string }) {
-  // 처음: "동선"을 눌러 들어왔으면 그날, 여행 중이면 오늘, 아니면 전체
-  const [day, setDay] = useState(() => {
-    if (initialDay && days.includes(initialDay)) return initialDay;
-    const today = todayIso();
-    if (days.includes(today)) return today;
-    return ALL;
-  });
-  const routes = useMemo(
-    () => days.map((d, i) => ({ day: d, index: i, color: dayColor(i), label: `${i + 1}일차`, ...stopsOf(items, d) })),
-    [items, days],
-  );
-  const current = day === ALL ? null : routes.find((r) => r.day === day);
-  // 지도가 렌더마다 다시 맞춰지지 않게, 고른 날이나 일정이 바뀔 때만 새로 만든다
-  const shown = useMemo(() => (current ? [current] : routes.filter((r) => r.stops.length > 0)), [current, routes]);
-  const missing = current ? current.missing : routes.reduce((sum, r) => sum + r.missing, 0);
-  const [full, setFull] = useState(false);
-  // 휴대폰에서 지도 아래 목록을 좌우로 밀면 전체 → 1일차 → 2일차 … (지도 위에서 민 건 지도 옮기기)
-  const swipe = useTabSwipe([ALL, ...days], day, setDay);
-
-  const chips = (
-    <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist" aria-label="날짜 고르기">
-      <DayChip selected={day === ALL} onClick={() => setDay(ALL)}>
-        전체
-      </DayChip>
-      {routes.map((r) => (
-        <DayChip key={r.day} selected={r.day === day} color={r.color} onClick={() => setDay(r.day)}>
-          {r.label} <span className="text-xs">{formatDay(r.day)}</span>
-        </DayChip>
-      ))}
-    </div>
-  );
-
-  return (
-    <div {...swipe} className="mt-4">
-      {chips}
-
-      <div className="relative">
-        <RouteMap routes={shown} />
-        <button
-          type="button"
-          onClick={() => setFull(true)}
-          aria-label="지도 전체화면으로 보기"
-          className="absolute top-5 left-2 flex h-9 items-center gap-1.5 rounded-full bg-background/95 px-3 text-sm font-semibold shadow-md hover:bg-background"
-        >
-          <Maximize2Icon className="size-4" /> 전체화면
-        </button>
-      </div>
-      <FullscreenMap open={full} onClose={() => setFull(false)} chips={chips} routes={shown} items={items} days={routes} day={current?.day ?? null} />
-
-      {missing > 0 ? (
-        <p className="mt-1 text-xs text-muted-foreground">
-          위치가 없는 일정 {missing}개는 지도에서 빠졌어요 (직접 적은 일정, 검색 없이 올린 장소).
-        </p>
-      ) : null}
-
-      {shown.length === 0 ? (
-        <p className="mt-4 rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          {current ? "이날은" : "아직"} 지도에 찍을 장소가 없어요.
-          <br />
-          검색으로 올린 장소를 일정에 넣으면 동선이 그려져요.
-        </p>
-      ) : current ? (
-        <>
-          <Legs stops={current.stops} color={current.color} />
-          <RouteActions tripId={tripId} day={current.day} stops={current.stops} items={items} />
-        </>
-      ) : (
-        <AllDays routes={shown} onPick={setDay} />
-      )}
-    </div>
-  );
-}
 
 /**
  * 지도 전체화면. 위에 날짜 칩, 가운데 지도, 아래에 구글 지도로 보내기.
  * - 하루를 고르면: 구글 지도로 경로 열기 / 경로 보내기 / 그날 일정 보내기
  * - 전체면: 여행 전체 일정 보내기 (날마다 장소 링크와 경로 링크가 들어간다)
  */
-function FullscreenMap({
+export function FullscreenMap({
   open,
   onClose,
   chips,
@@ -177,57 +101,29 @@ function FullscreenMap({
   );
 }
 
-function DayChip({ selected, color, onClick, children }: { selected: boolean; color?: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      onClick={onClick}
-      className={cn(
-        "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm",
-        selected ? "border-primary bg-accent font-semibold text-primary" : "border-border text-muted-foreground hover:bg-muted",
-      )}
-    >
-      {color ? <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden /> : null}
-      {children}
-    </button>
-  );
-}
-
-/** 전체 보기 아래: 날짜별 장소를 색 점과 함께 한 줄씩. 날짜를 누르면 그날 동선으로 */
-function AllDays({ routes, onPick }: { routes: (Route & { day: string })[]; onPick: (day: string) => void }) {
-  return (
-    <ul className="mt-4 flex flex-col gap-2" aria-label="날짜별 장소">
-      {routes.map((r) => (
-        <li key={r.day}>
-          <button
-            type="button"
-            onClick={() => onPick(r.day)}
-            className="flex w-full items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-left hover:bg-muted"
-          >
-            <span className="mt-1 size-3 shrink-0 rounded-full" style={{ background: r.color }} aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="text-sm font-semibold">
-                {r.label} <span className="font-normal text-muted-foreground">{formatDay(r.day)} · {r.stops.length}곳</span>
-              </span>
-              <span className="mt-0.5 block text-xs break-keep text-muted-foreground">
-                {r.stops.map((s, i) => `${i + 1}. ${s.name}`).join("  ")}
-              </span>
-            </span>
-            <span className="shrink-0 self-center text-xs text-primary">동선 보기</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function RouteMap({ routes, className }: { routes: Route[]; className?: string }) {
+/**
+ * 일정 지도. routes의 장소를 번호 핀과 점선으로 잇는다.
+ * - center: 찍을 장소가 없을 때 처음 보여줄 곳 (여행 목적지)
+ * - bare: 일정 화면 위쪽에 꽉 차게 넣을 때 (테두리·둥근 모서리 없이, 높이는 className으로)
+ * - padding: 지도 위에 겹쳐 놓은 것(제목 카드, 아래 시트)에 핀이 가리지 않게 둘 여백
+ */
+export function RouteMap({
+  routes,
+  className,
+  center,
+  bare,
+  padding = { top: 48, left: 48, right: 56, bottom: 72 },
+}: {
+  routes: Route[];
+  className?: string;
+  center?: { lat: number; lng: number };
+  bare?: boolean;
+  padding?: { top: number; left: number; right: number; bottom: number };
+}) {
   const container = useRef<HTMLDivElement>(null);
   const [start] = useState(() => {
     const first = routes.find((r) => r.stops.length > 0)?.stops[0];
-    return first ? { lat: first.lat, lng: first.lng } : undefined;
+    return first ? { lat: first.lat, lng: first.lng } : center;
   });
   const loaded = useMapLibre(container, { center: start, zoom: 13 });
 
@@ -272,14 +168,21 @@ function RouteMap({ routes, className }: { routes: Route[]; className?: string }
     else if (all.length > 1) {
       const bounds = new lib.LngLatBounds();
       all.forEach((s) => bounds.extend([s.lng, s.lat]));
-      map.fitBounds(bounds, { padding: { top: 48, left: 48, right: 56, bottom: 72 }, maxZoom: 16 });
+      map.fitBounds(bounds, { padding, maxZoom: 16 });
     }
     return () => markers.forEach((m) => m.remove());
+    // padding은 화면마다 고정값이라 바뀔 때 다시 맞추지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, routes]);
 
   return (
-    <div className={cn("relative mt-3", className)}>
-      <div ref={container} className="h-80 w-full overflow-hidden rounded-lg border border-border [.h-full>&]:h-full" role="region" aria-label="일정 지도" />
+    <div className={cn("relative", !bare && "mt-3", className)}>
+      <div
+        ref={container}
+        className={cn("w-full overflow-hidden", bare ? "h-full" : "h-80 rounded-lg border border-border [.h-full>&]:h-full")}
+        role="region"
+        aria-label="일정 지도"
+      />
       {!loaded ? (
         <div className="absolute inset-0 flex items-center justify-center">
           <Spinner />
@@ -289,41 +192,8 @@ function RouteMap({ routes, className }: { routes: Route[]; className?: string }
   );
 }
 
-/** 장소 목록과 그 사이 구간(거리·도보 시간) */
-function Legs({ stops, color }: { stops: Stop[]; color: string }) {
-  const total = pathLength(stops);
-  return (
-    <ol className="mt-4 flex flex-col" aria-label="동선">
-      {stops.map((s, i) => {
-        const next = stops[i + 1];
-        const meters = next ? distanceMeters(s, next) : 0;
-        const walk = next ? walkMinutes(meters) : null;
-        return (
-          <li key={s.item.id}>
-            <div className="flex items-center gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: color }}>
-                {i + 1}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.name}</span>
-              {s.item.startTime ? <span className="shrink-0 text-xs text-muted-foreground">{s.item.startTime}</span> : null}
-            </div>
-            {next ? (
-              <p className="my-1 ml-3 flex items-center gap-1.5 border-l-2 border-dashed border-primary/40 py-1.5 pl-5 text-xs text-muted-foreground">
-                {walk !== null ? <FootprintsIcon className="size-3.5" /> : <TrainFrontIcon className="size-3.5" />}
-                {formatDistance(meters)} · {walk !== null ? `걸어서 약 ${walk}분` : "교통수단 추천"}
-              </p>
-            ) : null}
-          </li>
-        );
-      })}
-      {stops.length > 1 ? (
-        <li className="mt-2 text-xs text-muted-foreground">직선으로 모두 {formatDistance(total)} · 실제 길은 조금 더 멀어요</li>
-      ) : null}
-    </ol>
-  );
-}
-
-function RouteActions({ tripId, day, stops, items }: { tripId: number; day: string; stops: Stop[]; items: ItineraryItem[] }) {
+/** 동선 아래: 더 짧은 순서 제안, 구글 지도 길찾기 */
+export function RouteActions({ tripId, day, stops, items }: { tripId: number; day: string; stops: Stop[]; items: ItineraryItem[] }) {
   const move = useMoveItinerary(tripId);
   const [reordering, setReordering] = useState(false);
   const directions = googleDirectionsUrl(stops);

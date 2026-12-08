@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { TripShell, TripSkeleton } from "./TripShell";
 
 /**
- * 여행 화면의 탭(후보·투표 / 일정)이 함께 쓰는 레이아웃.
+ * 여행 화면의 탭(장소 / 일정 / 할 일 / 정산)이 함께 쓰는 레이아웃.
  * 여행 정보는 로그인한 멤버만 볼 수 있어서, 브라우저(클라이언트)에서 로그인 쿠키와 함께 불러온다.
  * params(주소의 [id])는 요청 때 정해지는 값이라 <Suspense> 안에서 꺼낸다 (cacheComponents 규칙).
  * 아래 탭 막대에 가리지 않게 아래 여백을 넉넉히 둔다.

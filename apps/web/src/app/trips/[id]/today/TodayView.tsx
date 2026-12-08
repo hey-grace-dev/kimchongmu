@@ -172,7 +172,7 @@ export function TodayView() {
         <h2 className="text-sm font-semibold text-muted-foreground">바우처 {vouchers.length > 0 ? vouchers.length : ""}</h2>
         {vouchers.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
-            예약·할 일 탭에서 예약 확인서나 티켓 사진을 올려 두면 여기서 바로 열 수 있어요.
+            할 일 탭에서 예약 확인서나 티켓 사진을 올려 두면 여기서 바로 열 수 있어요.
           </p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">

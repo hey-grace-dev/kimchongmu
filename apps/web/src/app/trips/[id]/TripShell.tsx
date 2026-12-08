@@ -4,7 +4,7 @@ import { use, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, HouseIcon, WalletIcon } from "lucide-react";
+import { CalendarDaysIcon, ClipboardCheckIcon, HouseIcon, MapPinIcon, WalletIcon } from "lucide-react";
 import { ApiError, fetchBookings, fetchItinerary, fetchMe, fetchPlaces, fetchSettlement } from "@/lib/api";
 import { bookingsKey, useBookings } from "@/lib/bookingQueries";
 import { settlementKey } from "@/lib/expenseQueries";
@@ -95,24 +95,27 @@ function TripOfflineSave({ tripId }: { tripId: number }) {
   return null;
 }
 
-/** 휴대폰에서 엄지가 닿는 아래쪽 탭 */
+/**
+ * 휴대폰에서 엄지가 닿는 아래쪽 탭. 화면 맨 아래에 늘 붙어 있다 (눌러서만 옮긴다. 밀어서 넘기지 않는다).
+ * - 라벨은 짧게: 홈(내 여행 목록) · 장소(이 여행 첫 화면: 가고 싶은 곳·투표) · 일정 · 할 일(예약·할 일·준비물) · 정산
+ * - 켜진 탭은 아이콘 뒤에 연한 남색 알약을 깐다. 양옆 여백을 넉넉히 둬서 엄지가 끝에 닿지 않게
+ */
 function TripTabs({ tripId }: { tripId: number }) {
   const pathname = usePathname();
-  // 5칸: 맨 앞은 내 여행 목록(첫 화면)으로 나가는 집 아이콘.
   // 당일 모드는 "오늘의 일정"이라 일정 탭에 묶었다 (일정 화면 오른쪽 위 버튼으로 들어가고, 들어가도 일정 탭이 켜져 있다)
   const tabs = [
-    { href: "/", label: "내 여행", icon: HouseIcon, also: [] as string[] },
-    { href: `/trips/${tripId}`, label: "후보·투표", icon: HeartIcon, also: [`/trips/${tripId}/explore`] },
+    { href: "/", label: "홈", icon: HouseIcon, also: [] as string[] },
+    { href: `/trips/${tripId}`, label: "장소", icon: MapPinIcon, also: [`/trips/${tripId}/explore`] },
     { href: `/trips/${tripId}/itinerary`, label: "일정", icon: CalendarDaysIcon, also: [`/trips/${tripId}/today`, `/trips/${tripId}/itinerary/find`] },
-    { href: `/trips/${tripId}/bookings`, label: "예약·할 일", icon: ClipboardCheckIcon, also: [] },
+    { href: `/trips/${tripId}/bookings`, label: "할 일", icon: ClipboardCheckIcon, also: [] },
     { href: `/trips/${tripId}/settlement`, label: "정산", icon: WalletIcon, also: [] },
   ];
   return (
     <nav
       aria-label="여행 메뉴"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto flex max-w-md">
+      <ul className="mx-auto flex max-w-md px-4">
         {tabs.map(({ href, label, icon: Icon, also }) => {
           const active = pathname === href || also.includes(pathname);
           return (
@@ -121,11 +124,18 @@ function TripTabs({ tripId }: { tripId: number }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-14 flex-col items-center justify-center gap-0.5 text-xs",
-                  active ? "font-semibold text-primary" : "text-muted-foreground",
+                  "flex flex-col items-center gap-1 pt-2 pb-2.5 text-[11px]",
+                  active ? "font-bold text-primary" : "font-medium text-muted-foreground",
                 )}
               >
-                <Icon className="size-5" aria-hidden />
+                <span
+                  className={cn(
+                    "flex h-7 w-14 items-center justify-center rounded-full transition-colors",
+                    active && "bg-primary-soft",
+                  )}
+                >
+                  <Icon className="size-[21px]" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+                </span>
                 {label}
               </Link>
             </li>

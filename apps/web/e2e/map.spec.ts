@@ -10,7 +10,7 @@ async function scheduledPlace(user: User, tripId: number, name: string, lat: num
 }
 
 /**
- * 동선 지도: 그날 일정이 번호 순서대로 보이고, 구글 지도 길찾기 링크가 있고,
+ * 일정 화면(위 지도 + 아래 시트): 1일차 일정이 번호 순서대로 거리·도보 시간과 함께 보이고, 구글 지도 길찾기 링크가 있고,
  * 지그재그로 짠 순서에는 "더 짧은 순서"를 제안해 누르면 그 순서로 바뀐다.
  */
 test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기", async ({ browser }) => {
@@ -26,7 +26,8 @@ test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기"
 
   const { page } = me;
   await page.goto(`/trips/${trip.id}/itinerary`);
-  await page.getByRole("tab", { name: "지도", exact: true }).click();
+  // 처음에는 여행 중이면 오늘(= 1일차)이 골라져 있다
+  await expect(page.getByRole("tab", { name: /^1일차/ })).toHaveAttribute("aria-selected", "true");
 
   const route = page.getByRole("list", { name: "동선" });
   await expect(route).toBeVisible();
@@ -42,20 +43,15 @@ test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기"
   await expect(suggestion).toContainText("숙소 → 딤섬집 → 트램역 → 피크");
   await suggestion.getByRole("button", { name: "이 순서로 바꾸기" }).click();
   await expect(suggestion).toHaveCount(0);
-  const names = route.locator("li span.truncate");
+  const names = route.locator("li span.truncate.font-semibold");
   await expect(names).toHaveText(["숙소", "딤섬집", "트램역", "피크"]);
 
-  // 전체 보기: 날짜별 장소 목록 → 누르면 그날 동선으로 돌아온다
+  // 전체 보기: 날짜 줄 목록 → 날짜 칸의 "동선"을 누르면 그날로 돌아온다
   await page.getByRole("tab", { name: "전체" }).click();
-  const allDays = page.getByRole("list", { name: "날짜별 장소" });
-  await expect(allDays).toContainText("1일차");
-  await expect(allDays).toContainText("1. 숙소");
-  await allDays.getByRole("button").first().click();
+  await expect(route).toHaveCount(0);
+  await page.getByRole("button", { name: "1일차 동선 지도" }).click();
+  await expect(page.getByRole("tab", { name: /^1일차/ })).toHaveAttribute("aria-selected", "true");
   await expect(route).toBeVisible();
-
-  // 목록에서도 같은 순서 + 날짜 칸의 "동선" 버튼
-  await page.getByRole("tab", { name: "목록" }).click();
-  await expect(page.getByRole("button", { name: "1일차 동선 지도" })).toBeVisible();
 
   await me.context.close();
 });

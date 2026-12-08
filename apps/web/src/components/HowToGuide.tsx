@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDaysIcon, ClipboardCheckIcon, HeartIcon, WalletIcon, XIcon } from "lucide-react";
+import { CalendarDaysIcon, ClipboardCheckIcon, MapPinIcon, WalletIcon, XIcon } from "lucide-react";
 import { Character } from "@/components/brand/Brand";
 import { NotificationToggle } from "@/components/NotificationToggle";
 import {
@@ -13,10 +13,10 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 
-// 아이콘은 여행 화면 아래 탭(후보·일정·예약·정산)과 같은 것을 써서, 들어가서도 바로 알아보게 한다
+// 아이콘은 여행 화면 아래 탭(장소·일정·할 일·정산)과 같은 것을 써서, 들어가서도 바로 알아보게 한다
 // 설명은 휴대폰에서 한 줄에 들어가게 짧게
 const steps = [
-  { icon: HeartIcon, title: "가고 싶은 곳 올리기", body: "친구들과 장소를 올리고 투표해요." },
+  { icon: MapPinIcon, title: "가고 싶은 곳 올리기", body: "친구들과 장소를 올리고 투표해요." },
   { icon: CalendarDaysIcon, title: "일정 짜기", body: "확정한 곳을 날짜별로 정리해요." },
   { icon: ClipboardCheckIcon, title: "예약 나눠 맡기", body: "누가 무엇을 예약할지 정해요." },
   { icon: WalletIcon, title: "정산하기", body: "쓴 돈을 적으면 나눠 계산해 줘요." },
