@@ -54,6 +54,9 @@
   --primary-hover: var(--palette-navy-950);
   --primary-soft: var(--palette-navy-50);
   --on-primary: var(--palette-gray-0);
+  /* 여행 첫 화면 머리(남색 띠). 다크 모드에서도 로고 남색 계열을 지킨다 */
+  --hero: var(--palette-navy-900);
+  --on-hero: var(--palette-gray-0);
   /*
    * 보조색(포인트). 쓰는 곳을 정해 둔다: D-day, 투표(하트)·1위, 오늘, 내 담당, 진행 막대처럼 "눈길을 끌 한 곳".
    * 한 화면에 남색이 주인공, 살구색은 조연이다. 넓은 면적·긴 글에는 쓰지 않는다.
@@ -107,6 +110,7 @@
     --primary-hover: var(--palette-navy-200);
     --on-primary: var(--palette-navy-900);
     --primary-soft: #1a2550;
+    --hero: #0f1d4a;
     --point: var(--palette-coral-400);
     --point-soft: #3a2124;
     --point-strong: var(--palette-coral-300);
@@ -126,6 +130,8 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-on-primary: var(--on-primary);
+  --color-hero: var(--hero);
+  --color-on-hero: var(--on-hero);
   --color-point: var(--point);
   --color-point-soft: var(--point-soft);
   --color-point-strong: var(--point-strong);

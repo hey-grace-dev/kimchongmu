@@ -13,6 +13,20 @@ export function formatDateRange(start: string | null, end: string | null): strin
   return `${head} – ${e.m}월 ${e.d}일`;
 }
 
+/**
+ * 짧은 기간 (여행 첫 화면 머리용): 올해면 연도를 빼고, 같은 달이면 끝 날짜의 달도 뺀다.
+ * 예) "12월 20일 – 22일", "12월 30일 – 1월 2일", "2027년 3월 1일 – 3일"
+ */
+export function formatDateRangeShort(start: string | null, end: string | null, thisYear = new Date().getFullYear()): string | null {
+  if (!start) return null;
+  const s = parse(start);
+  const head = `${s.y === thisYear ? "" : `${s.y}년 `}${s.m}월 ${s.d}일`;
+  if (!end || end === start) return head;
+  const e = parse(end);
+  if (e.y !== s.y) return `${head} – ${e.y}년 ${e.m}월 ${e.d}일`;
+  return e.m === s.m ? `${head} – ${e.d}일` : `${head} – ${e.m}월 ${e.d}일`;
+}
+
 function parse(date: string) {
   const [y, m, d] = date.split("-").map(Number);
   return { y, m, d };

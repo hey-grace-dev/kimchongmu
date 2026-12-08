@@ -173,8 +173,8 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   // 후보 추가: 목록 바로 밑에 넓게 (위쪽 머리줄에는 지도 보기만 남긴다)
   const addButton = (
     <Button
-      variant="outline"
-      className="h-11 w-full border-dashed text-primary"
+      size="lg"
+      className="h-12 w-full rounded-xl text-[15px] font-bold"
       onClick={() => {
         setDrawerLoaded(true);
         setAdding(true);
@@ -185,9 +185,12 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   );
 
   return (
-    <section id="places" className="mt-8 scroll-mt-4">
+    <section id="places" className="mt-7 scroll-mt-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-muted-foreground">가고 싶은 곳</h2>
+        <h2 className="text-[19px] font-extrabold">
+          가고 싶은 곳{" "}
+          {places && places.length - dropped.length > 0 ? <span className="text-point">{places.length - dropped.length}</span> : null}
+        </h2>
         <div className="flex items-center gap-2">
           {canShowMap ? (
             <Button
