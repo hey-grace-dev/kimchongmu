@@ -179,7 +179,7 @@ function UnscheduledPlace({ place, onAdd }: { place: Place; onAdd: () => void })
   const { icon: Icon, label } = categoryOf(place.category);
   return (
     <li className="flex items-center gap-3 rounded-lg border border-dashed border-primary/40 bg-accent/30 px-3 py-2">
-      <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-10" />
+      <PlacePhoto googlePlaceId={place.googlePlaceId} place={place} className="size-10" />
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-label={label} />
       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{place.name}</span>
       <Button variant="outline" size="sm" onClick={onAdd} aria-label={`${place.name} 일정에 넣기`}>

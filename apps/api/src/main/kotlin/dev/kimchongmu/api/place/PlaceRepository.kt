@@ -19,6 +19,8 @@ data class Place(
     val category: String?,
     /** 장소 검색으로 올렸을 때의 Google 장소 ID (사진용) */
     val googlePlaceId: String?,
+    /** 사진이 없을 때 보여줄 이모지 (올린 사람이 고른다). 없으면 화면이 분류별 기본값을 쓴다 */
+    val emoji: String?,
     val status: String,
     val addedBy: Long,
     val createdAt: OffsetDateTime,
@@ -45,6 +47,7 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
             mapUrl = rs.getString("map_url"),
             category = rs.getString("category"),
             googlePlaceId = rs.getString("google_place_id"),
+            emoji = rs.getString("emoji"),
             status = rs.getString("status"),
             addedBy = rs.getLong("added_by"),
             createdAt = rs.getObject("created_at", OffsetDateTime::class.java),
@@ -53,15 +56,15 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
 
     fun insert(
         tripId: Long, name: String, address: String?, localAddress: String?, mapUrl: String?, category: String?, addedBy: Long,
-        lat: Double? = null, lng: Double? = null, googlePlaceId: String? = null,
+        lat: Double? = null, lng: Double? = null, googlePlaceId: String? = null, emoji: String? = null,
     ): Long =
         jdbc.queryForObject(
             """
-            INSERT INTO places (trip_id, name, address, local_address, map_url, category, added_by, lat, lng, google_place_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+            INSERT INTO places (trip_id, name, address, local_address, map_url, category, added_by, lat, lng, google_place_id, emoji)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
             """.trimIndent(),
             Long::class.java,
-            tripId, name, address, localAddress, mapUrl, category, addedBy, lat, lng, googlePlaceId,
+            tripId, name, address, localAddress, mapUrl, category, addedBy, lat, lng, googlePlaceId, emoji,
         )!!
 
     fun findById(id: Long): Place? =
@@ -69,6 +72,10 @@ class PlaceRepository(private val jdbc: JdbcTemplate) {
 
     fun updateStatus(id: Long, status: String) {
         jdbc.update("UPDATE places SET status = ? WHERE id = ?", status, id)
+    }
+
+    fun updateEmoji(id: Long, emoji: String?) {
+        jdbc.update("UPDATE places SET emoji = ? WHERE id = ?", emoji, id)
     }
 
     /** 장소를 지우면 votes는 ON DELETE CASCADE로 같이 지워진다 */

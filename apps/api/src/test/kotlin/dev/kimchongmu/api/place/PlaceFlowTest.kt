@@ -153,4 +153,27 @@ class PlaceFlowTest(
             jsonPath("$[0].localAddress") { value("香港山頂道128號") }
         }
     }
+
+    @Test
+    fun `이모지는 올릴 때 고르고, 올린 사람이나 총무만 바꾼다`() {
+        val (tripId, organizer, friend) = tripWithFriend()
+        val placeId = addPlace(tripId, friend, """{"name":"이치란 라멘","category":"food","emoji":"🍜"}""")
+        mockMvc.get("/api/trips/$tripId/places") { cookie(friend) }.andExpect { jsonPath("$[0].emoji") { value("🍜") } }
+
+        val emoji = { who: Cookie, body: String ->
+            mockMvc.put("/api/places/$placeId/emoji") { cookie(who); contentType = MediaType.APPLICATION_JSON; content = body }
+        }
+        emoji(friend, """{"emoji":"🍣"}""").andExpect { status { isOk() }; jsonPath("$.emoji") { value("🍣") } }
+        emoji(organizer, """{"emoji":"👨‍👩‍👧"}""").andExpect { status { isOk() }; jsonPath("$.emoji") { value("👨‍👩‍👧") } }
+        // 글자가 섞이면 이모지가 아니다
+        emoji(friend, """{"emoji":"라멘"}""").andExpect { status { isBadRequest() } }
+        // 비우면 분류 기본값으로 (null)
+        emoji(friend, """{"emoji":""}""").andExpect { status { isOk() }; jsonPath("$.emoji") { doesNotExist() } }
+
+        // 다른 멤버는 바꿀 수 없다
+        val other = loginAs("다른친구")
+        val trip = readMap(mockMvc.get("/api/trips/$tripId") { cookie(organizer) }.andReturn().response.contentAsString)
+        mockMvc.post("/api/invites/${trip["inviteCode"]}/join") { cookie(other) }
+        emoji(other, """{"emoji":"🍙"}""").andExpect { status { isForbidden() } }
+    }
 }

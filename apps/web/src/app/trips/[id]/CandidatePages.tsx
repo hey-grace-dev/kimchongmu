@@ -23,8 +23,19 @@ export function CandidatePages<T>({ items, render, label }: { items: T[]; render
     const onSelect = () => setCurrent(api.selectedScrollSnap());
     // 목록이 바뀌어 장 수가 줄면 embla가 다시 맞춘 위치를 따른다
     api.on("select", onSelect).on("reInit", onSelect);
+    // 서랍·메뉴가 닫히며 다른 장의 버튼으로 포커스가 돌아오면 브라우저가 틀(overflow-hidden)을 직접 가로 스크롤해
+    // 카드가 반쯤 밀려 보인다. 그 스크롤은 되돌리고, 포커스가 있는 장으로 embla가 넘긴다
+    const root = api.rootNode();
+    const onScroll = () => {
+      if (root.scrollLeft === 0) return;
+      root.scrollLeft = 0;
+      const page = api.slideNodes().findIndex((slide) => slide.contains(document.activeElement));
+      if (page >= 0) api.scrollTo(page, true);
+    };
+    root.addEventListener("scroll", onScroll);
     return () => {
       api.off("select", onSelect).off("reInit", onSelect);
+      root.removeEventListener("scroll", onScroll);
     };
   }, [api]);
 

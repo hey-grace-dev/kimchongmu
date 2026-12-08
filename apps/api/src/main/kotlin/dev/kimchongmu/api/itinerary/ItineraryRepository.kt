@@ -19,6 +19,8 @@ data class ItineraryPlace(
     val lng: Double?,
     /** Google 장소 ID (사진용). 직접 입력한 장소는 null */
     val googlePlaceId: String? = null,
+    /** 사진이 없을 때 보여줄 이모지 */
+    val emoji: String? = null,
 )
 
 data class ItineraryItem(
@@ -53,7 +55,7 @@ class ItineraryRepository(private val jdbc: JdbcTemplate) {
                     it, rs.getString("p_name"), rs.getString("p_address"), rs.getString("p_local_address"),
                     rs.getString("p_map_url"), rs.getString("p_category"),
                     rs.getObject("p_lat") as Double?, rs.getObject("p_lng") as Double?,
-                    rs.getString("p_google_place_id"),
+                    rs.getString("p_google_place_id"), rs.getString("p_emoji"),
                 )
             },
         )
@@ -61,7 +63,7 @@ class ItineraryRepository(private val jdbc: JdbcTemplate) {
 
     private val select = """
         SELECT i.*, p.name AS p_name, p.address AS p_address, p.local_address AS p_local_address, p.map_url AS p_map_url, p.category AS p_category,
-               p.lat AS p_lat, p.lng AS p_lng, p.google_place_id AS p_google_place_id
+               p.lat AS p_lat, p.lng AS p_lng, p.google_place_id AS p_google_place_id, p.emoji AS p_emoji
         FROM itinerary_items i LEFT JOIN places p ON p.id = i.place_id
     """.trimIndent()
 

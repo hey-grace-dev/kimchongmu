@@ -394,7 +394,7 @@ function ItemCard({
           <GripVerticalIcon className="size-4" />
         </span>
       )}
-      {item.place ? <PlacePhoto googlePlaceId={item.place.googlePlaceId} className="mr-1.5 size-11" /> : null}
+      {item.place ? <PlacePhoto googlePlaceId={item.place.googlePlaceId} place={item.place} className="mr-1.5 size-11" /> : null}
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 py-1 text-left">
         <span className="flex items-center gap-2">
           {item.startTime ? (

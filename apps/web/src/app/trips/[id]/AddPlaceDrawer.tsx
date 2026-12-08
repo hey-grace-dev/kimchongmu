@@ -6,7 +6,7 @@ import { MapIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { GeoPlace, PlaceCategory } from "@/lib/api";
 import { useAddPlace } from "@/lib/placeQueries";
-import { placeCategories } from "@/lib/places";
+import { placeCategories, placeEmojiOf } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { PlaceSearch, useGeoEnabled } from "@/components/PlaceSearch";
+import { EmojiPicker } from "@/components/EmojiPicker";
 
 /**
  * 후보 올리기. 휴대폰에서 엄지로 쓰기 좋게 아래에서 올라오는 서랍(drawer)에 폼을 넣었다.
@@ -51,11 +52,12 @@ export function AddPlaceDrawer({
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   // 검색으로 고른 장소의 Google ID (사진용). 이름을 직접 고치면 좌표처럼 지운다
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
+  // 사진이 없을 때 보여줄 이모지. 안 고르면 분류 기본 이모지
+  const [emoji, setEmoji] = useState<string | null>(null);
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => {
     setFields((f) => ({ ...f, [key]: e.target.value }));
     if (key === "name") {
       setCoords(null);
-      setGooglePlaceId(null);
       setGooglePlaceId(null);
     }
   };
@@ -84,12 +86,15 @@ export function AddPlaceDrawer({
         lat: coords?.lat,
         lng: coords?.lng,
         googlePlaceId: googlePlaceId ?? undefined,
+        emoji: emoji ?? undefined,
       });
       toast.success(`"${place.name}"을(를) 후보로 올렸어요`);
       setOpen(false);
       setCategory("food");
       setFields(EMPTY);
       setCoords(null);
+      setGooglePlaceId(null);
+      setEmoji(null);
     } catch {
       toast.error("후보를 올리지 못했어요", { description: "지도 링크는 https:// 로 시작해야 해요." });
     }
@@ -139,6 +144,16 @@ export function AddPlaceDrawer({
                   </button>
                 ))}
               </div>
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 flex w-full items-center justify-between text-sm font-medium">
+                <span>이모지 (선택)</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  사진이 없으면 <span className="text-base">{placeEmojiOf({ emoji, category })}</span> 로 보여요
+                </span>
+              </legend>
+              <EmojiPicker value={emoji} onChange={setEmoji} label="후보 이모지" />
             </fieldset>
 
             <div className="flex flex-col gap-2">
