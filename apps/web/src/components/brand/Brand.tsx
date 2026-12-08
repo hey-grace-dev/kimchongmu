@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import character from "@/assets/brand/character.png";
+import characterWhite from "@/assets/brand/character-white.png";
 import wordmark from "@/assets/brand/wordmark.png";
 
 /**
@@ -18,7 +19,7 @@ export function Wordmark({ className, priority }: { className?: string; priority
 
 /**
  * 깃발 들고 가방 끄는 김총무 캐릭터. 꾸밈용이라 기본은 화면 읽기 프로그램이 건너뛴다(alt="").
- * 어두운 화면에서는 남색 테두리가 바탕에 묻히니, 연한 빛 테두리(drop-shadow)를 둘러 모양이 보이게 한다.
+ * onDark: 남색 같은 어두운 바탕용. 남색 선을 흰 선으로 바꾸고 흰 몸통은 투명하게 뺀 그림(character-white.png)을 쓴다.
  */
 export function Character({
   className,
@@ -29,24 +30,7 @@ export function Character({
   className?: string;
   alt?: string;
   priority?: boolean;
-  /**
-   * 남색처럼 어두운 바탕 위에 올릴 때. 남색 테두리가 바탕에 묻혀 흰 덩어리처럼 보이지 않게
-   * 바깥에 흰 테두리를 한 겹 더 둘러 스티커처럼 보이게 한다 (상하좌우·대각선 그림자를 겹쳐 만든 또렷한 테두리).
-   */
   onDark?: boolean;
 }) {
-  return (
-    <Image
-      src={character}
-      alt={alt}
-      priority={priority}
-      className={cn(
-        "h-auto w-24",
-        onDark
-          ? "[filter:drop-shadow(2px_0_0_#fff)_drop-shadow(-2px_0_0_#fff)_drop-shadow(0_2px_0_#fff)_drop-shadow(0_-2px_0_#fff)_drop-shadow(0_6px_10px_rgb(0_0_0/0.25))]"
-          : "dark:[filter:drop-shadow(0_0_1px_#cdd6f3)_drop-shadow(0_0_1px_#cdd6f3)]",
-        className,
-      )}
-    />
-  );
+  return <Image src={onDark ? characterWhite : character} alt={alt} priority={priority} className={cn("h-auto w-24", className)} />;
 }
