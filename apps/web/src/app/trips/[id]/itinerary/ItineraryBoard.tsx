@@ -24,7 +24,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVerticalIcon, MapIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { FootprintsIcon, GripVerticalIcon, MapIcon, PlusIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { byItineraryOrder, itemName, type ItineraryItem } from "@/lib/api";
 import { formatDay, shortDate, todayIso, weekdayOf } from "@/lib/format";
@@ -32,6 +32,8 @@ import { conflictMessage, useDeleteItinerary, useMoveItinerary } from "@/lib/iti
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PlacePhoto } from "@/components/PlacePhoto";
+import { distanceMeters, formatDistance, walkMinutes } from "@/components/map/useMapLibre";
+import { dayColor } from "./routePlan";
 import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
 import { ItemDrawer } from "./ItemDrawer";
 
@@ -76,10 +78,13 @@ export function ItineraryBoard({
   items,
   onAddCustom,
   onShowRoute,
+  focusDay,
 }: {
   tripId: number;
   days: string[];
   items: ItineraryItem[];
+  /** 하루만 보기: 그날 일정을 번호 순서대로, 장소 사이 거리·도보 시간과 함께. 없으면 모든 날을 날짜 줄로 */
+  focusDay?: string;
   onAddCustom: (day: string) => void;
   /** 그날 동선을 지도로 보기 (위치 있는 장소가 있는 날에만 버튼이 보인다) */
   onShowRoute?: (day: string) => void;
@@ -205,6 +210,16 @@ export function ItineraryBoard({
         }}
       >
         <SwipeContext.Provider value={swipe}>
+        {focusDay ? (
+          <DayList
+            day={focusDay}
+            index={days.indexOf(focusDay)}
+            ids={columns[focusDay] ?? []}
+            byId={byId}
+            onOpen={setOpenId}
+            onAdd={() => onAddCustom(focusDay)}
+          />
+        ) : (
         <div className="mt-6 flex flex-col gap-6">
           {days.map((day, index) => (
             <DayColumn
@@ -221,6 +236,7 @@ export function ItineraryBoard({
             />
           ))}
         </div>
+        )}
         </SwipeContext.Provider>
         <DragOverlay>{active ? <ItemCard item={active} lifted /> : null}</DragOverlay>
       </DndContext>
@@ -233,6 +249,75 @@ export function ItineraryBoard({
         onClose={() => setOpenId(null)}
       />
     </>
+  );
+}
+
+/**
+ * 하루만 보기 (일정 화면에서 날짜를 골랐을 때).
+ * 번호(지도 핀과 같은 번호·색) + 카드가 위에서 아래로, 위치가 있는 장소 사이에는 거리와 걸어서 걸리는 시간.
+ * 손잡이로 끌어 순서를 바꾸면 지도 번호도 같이 바뀐다.
+ */
+function DayList({
+  day,
+  index,
+  ids,
+  byId,
+  onOpen,
+  onAdd,
+}: {
+  day: string;
+  index: number;
+  ids: number[];
+  byId: Map<number, ItineraryItem>;
+  onOpen: (id: number) => void;
+  onAdd: () => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: dayId(day), disabled: ids.length > 0 });
+  const color = dayColor(index);
+  const list = ids.flatMap((id) => byId.get(id) ?? []);
+  // 지도 핀 번호는 위치가 있는 장소에만 붙는다 (routePlan.stopsOf와 같은 규칙)
+  let pin = 0;
+  const pins = list.map((item) => (item.place?.lat != null && item.place?.lng != null ? ++pin : null));
+  return (
+    <section aria-label={`${index + 1}일차 일정`} className="mt-2">
+      <div ref={setNodeRef} className={cn("rounded-lg transition-colors", isOver && ids.length === 0 && "bg-accent")}>
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          <ol aria-label="동선" className="flex flex-col">
+            {list.map((item, i) => {
+              const next = list[i + 1];
+              const here = item.place?.lat != null && item.place?.lng != null ? { lat: item.place.lat, lng: item.place.lng } : null;
+              const there = next?.place?.lat != null && next?.place?.lng != null ? { lat: next.place.lat, lng: next.place.lng } : null;
+              const meters = here && there ? distanceMeters(here, there) : null;
+              const walk = meters !== null ? walkMinutes(meters) : null;
+              return (
+                <SortableItem key={item.id} item={item} onOpen={() => onOpen(item.id)} pin={pins[i] !== null ? { n: pins[i]!, color } : undefined}>
+                  {next ? (
+                    <p className="ml-[13px] flex items-center gap-1.5 border-l-2 border-dashed border-border py-2 pl-5 text-xs text-muted-foreground">
+                      {meters === null ? (
+                        <span className="h-1" aria-hidden />
+                      ) : (
+                        <>
+                          {walk !== null ? <FootprintsIcon className="size-3.5" /> : <TrainFrontIcon className="size-3.5" />}
+                          {formatDistance(meters)} · {walk !== null ? `걸어서 약 ${walk}분` : "교통수단 추천"}
+                        </>
+                      )}
+                    </p>
+                  ) : null}
+                </SortableItem>
+              );
+            })}
+            {ids.length === 0 ? (
+              <li className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+                아직 이날 일정이 없어요
+              </li>
+            ) : null}
+          </ol>
+        </SortableContext>
+      </div>
+      <Button size="lg" className="mt-4 h-12 w-full rounded-xl text-[15px] font-bold" onClick={onAdd} aria-label={`${index + 1}일차에 일정 추가`}>
+        <PlusIcon /> 이날 일정 추가
+      </Button>
+    </section>
   );
 }
 
@@ -323,7 +408,19 @@ function DayColumn({
 }
 
 /** 일정 카드 하나: 손잡이로 끌어 옮기고, 왼쪽으로 밀면 삭제 버튼이 나온다 */
-function SortableItem({ item, onOpen }: { item: ItineraryItem; onOpen: () => void }) {
+function SortableItem({
+  item,
+  onOpen,
+  pin,
+  children,
+}: {
+  item: ItineraryItem;
+  onOpen: () => void;
+  /** 하루 보기: 지도 핀과 같은 번호 */
+  pin?: { n: number; color: string };
+  /** 카드 아래에 붙일 것 (다음 장소까지 거리) */
+  children?: React.ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
@@ -346,6 +443,7 @@ function SortableItem({ item, onOpen }: { item: ItineraryItem; onOpen: () => voi
       <ItemCard
         item={item}
         onOpen={onOpen}
+        pin={pin}
         handle={
           <button
             type="button"
@@ -366,6 +464,7 @@ function SortableItem({ item, onOpen }: { item: ItineraryItem; onOpen: () => voi
         }
       />
       </SwipeRow>
+      {children}
     </li>
   );
 }
@@ -375,8 +474,10 @@ function ItemCard({
   handle,
   onOpen,
   lifted,
+  pin,
 }: {
   item: ItineraryItem;
+  pin?: { n: number; color: string };
   handle?: React.ReactNode;
   onOpen?: () => void;
   lifted?: boolean;
@@ -385,10 +486,19 @@ function ItemCard({
   return (
     <div
       className={cn(
-        "flex items-center gap-1 rounded-lg border border-border bg-card py-1.5 pr-1.5 pl-1",
+        "flex items-center gap-1 rounded-xl border border-border bg-card py-1.5 pr-1.5 pl-1",
         lifted && "shadow-lg ring-2 ring-primary/40",
       )}
     >
+      {pin ? (
+        <span
+          className="mx-1 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+          style={{ background: pin.color }}
+          aria-label={`${pin.n}번`}
+        >
+          {pin.n}
+        </span>
+      ) : null}
       {handle ?? (
         <span className="flex size-9 shrink-0 items-center justify-center text-muted-foreground">
           <GripVerticalIcon className="size-4" />
