@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeftIcon, MapPinIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, MapPinIcon, UsersIcon } from "lucide-react";
 import { fetchMemories, fetchMyTrips, type MemoryStop, type TripSummary } from "@/lib/api";
 import { useMe } from "@/lib/expenseQueries";
 import { daysUntil, formatDateRangeShort, todayIso, tripTiming } from "@/lib/format";
@@ -38,10 +38,14 @@ export function PastTrips() {
     <>
       {/* 머리: 화면 폭 가득 남색 */}
       <section className="relative -mx-5 -mt-6 overflow-hidden bg-hero px-5 pt-5 pb-12 text-on-hero">
-        <Link href="/" className="-ml-1.5 inline-flex items-center gap-0.5 text-sm text-on-hero/80 hover:text-on-hero">
-          <ChevronLeftIcon className="size-4" /> 홈
+        <Link
+          href="/"
+          aria-label="홈으로"
+          className="inline-flex size-10 items-center justify-center rounded-full bg-white/15 text-on-hero backdrop-blur-sm transition-colors hover:bg-white/25"
+        >
+          <ArrowLeftIcon className="size-5" />
         </Link>
-        <Character onDark className="pointer-events-none absolute top-8 right-5 w-[64px] -rotate-3" />
+        <Character onDark className="pointer-events-none absolute top-10 right-5 w-[64px] -rotate-3" />
         <h1 className="mt-4 text-[26px] leading-tight font-extrabold">지난 여행</h1>
         <p className="mt-1 text-sm text-on-hero/75">
           {trips && past.length > 0 ? `함께한 여행 ${past.length}번 · 다녀온 곳 ${placeTotal}곳` : "함께 다녀온 여행을 다시 꺼내 봐요"}

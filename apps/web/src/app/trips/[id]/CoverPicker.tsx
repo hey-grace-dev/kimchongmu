@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ImageIcon, ImageOffIcon, ImagePlusIcon } from "lucide-react";
+import { ImageOffIcon, ImagePlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, deleteTripCover, uploadTripCover, type Trip } from "@/lib/api";
 import { MAX_UPLOAD_BYTES, shrinkImage } from "@/lib/image";
@@ -54,8 +54,9 @@ export function CoverPicker() {
   });
   const busy = upload.isPending || remove.isPending;
   const pick = () => input.current?.click();
+  // 글자 없이 동그라미 안에 "사진+더하기" 아이콘만
   const buttonClass =
-    "inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-xs font-bold text-on-hero backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-60";
+    "inline-flex size-9 items-center justify-center rounded-full bg-white/15 text-on-hero backdrop-blur-sm transition-colors hover:bg-white/25 disabled:opacity-60";
 
   return (
     <>
@@ -74,7 +75,7 @@ export function CoverPicker() {
       {trip.coverUrl ? (
         <DropdownMenu>
           <DropdownMenuTrigger className={buttonClass} disabled={busy} aria-label="표지 사진 바꾸기">
-            {busy ? <Spinner className="size-3.5" /> : <ImageIcon className="size-3.5" />} 표지
+            {busy ? <Spinner className="size-4" /> : <ImagePlusIcon className="size-[18px]" />}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={pick}>
@@ -87,7 +88,7 @@ export function CoverPicker() {
         </DropdownMenu>
       ) : (
         <button type="button" onClick={pick} disabled={busy} className={buttonClass} aria-label="표지 사진 넣기">
-          {busy ? <Spinner className="size-3.5" /> : <ImagePlusIcon className="size-3.5" />} 표지 사진
+          {busy ? <Spinner className="size-4" /> : <ImagePlusIcon className="size-[18px]" />}
         </button>
       )}
     </>

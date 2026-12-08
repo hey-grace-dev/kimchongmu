@@ -26,7 +26,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { FootprintsIcon, GripVerticalIcon, MapIcon, PlusIcon, TrainFrontIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
-import { byItineraryOrder, itemName, type ItineraryItem } from "@/lib/api";
+import { byItineraryOrder, itemAddress, itemName, itemPoint, type ItineraryItem } from "@/lib/api";
 import { formatDay, shortDate, todayIso, weekdayOf } from "@/lib/format";
 import { conflictMessage, useDeleteItinerary, useMoveItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
@@ -281,8 +281,8 @@ function DayList({
           <ol aria-label="동선" className="flex flex-col">
             {list.map((item, i) => {
               const next = list[i + 1];
-              const here = item.place?.lat != null && item.place?.lng != null ? { lat: item.place.lat, lng: item.place.lng } : null;
-              const there = next?.place?.lat != null && next?.place?.lng != null ? { lat: next.place.lat, lng: next.place.lng } : null;
+              const here = itemPoint(item);
+              const there = next ? itemPoint(next) : null;
               const meters = here && there ? distanceMeters(here, there) : null;
               const walk = meters !== null ? walkMinutes(meters) : null;
               return (
@@ -349,7 +349,7 @@ function DayColumn({
   const headingId = `day-${day}`;
   const md = shortDate(day);
   const weekday = weekdayOf(day);
-  const hasRoute = ids.some((id) => byId.get(id)?.place?.lat != null);
+  const hasRoute = ids.some((id) => (byId.get(id) ? itemPoint(byId.get(id)!) : null) !== null);
   return (
     <section aria-labelledby={headingId} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3">
       {/* 왼쪽: 날짜. 아래로 다음 날까지 선이 이어진다 */}
@@ -478,7 +478,7 @@ function ItemCard({
   onOpen?: () => void;
   lifted?: boolean;
 }) {
-  const sub = item.place?.address ?? null;
+  const sub = itemAddress(item);
   return (
     <div
       className={cn(

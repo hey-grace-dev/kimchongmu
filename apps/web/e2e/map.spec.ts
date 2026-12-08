@@ -11,14 +11,14 @@ async function scheduledPlace(user: User, tripId: number, name: string, lat: num
 
 /**
  * 일정 화면(위 지도 + 아래 시트): 1일차 일정이 번호 순서대로 거리·도보 시간과 함께 보이고, 구글 지도 길찾기 링크가 있고,
- * 지그재그로 짠 순서에는 "더 짧은 순서"를 제안해 누르면 그 순서로 바뀐다.
+ * 지그재그로 짠 순서는 "최소 거리로 재배치"(처음·끝은 그대로)를 누르면 사이 순서가 바뀐다.
  */
-test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기", async ({ browser }) => {
+test("동선 지도 - 순서·거리·길찾기, 최소 거리로 재배치", async ({ browser }) => {
   const me = await signIn(browser, "동선");
   const day = isoDay(0);
   const trip = await createTripByApi(me, { title: "동선 여행", startDate: day, endDate: isoDay(1), lat: 22.29, lng: 114.17 });
 
-  // 숙소 → 먼 곳 → 숙소 옆 → 먼 곳 옆 (지그재그). 숙소 → 숙소 옆 → 먼 곳 옆 → 먼 곳이 훨씬 짧다
+  // 숙소 → 먼 곳 → 숙소 옆 → 먼 곳 옆 (지그재그). 처음(숙소)·끝(트램역)을 두면 숙소 → 딤섬집 → 피크 → 트램역이 가장 짧다
   await scheduledPlace(me, trip.id, "숙소", 22.2950, 114.1700, day);
   await scheduledPlace(me, trip.id, "피크", 22.2710, 114.1500, day);
   await scheduledPlace(me, trip.id, "딤섬집", 22.2960, 114.1720, day);
@@ -38,13 +38,13 @@ test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기"
   await expect(directions).toHaveAttribute("href", /google\.com\/maps\/dir\/\?api=1&origin=22\.295/);
   await expect(directions).toHaveAttribute("href", /waypoints=/);
 
-  // 더 짧은 순서 제안 → 바꾸기 → 목록 순서가 바뀌고 제안은 사라진다
-  const suggestion = page.getByRole("region", { name: "더 짧은 순서 제안" });
-  await expect(suggestion).toContainText("숙소 → 딤섬집 → 트램역 → 피크");
-  await suggestion.getByRole("button", { name: "이 순서로 바꾸기" }).click();
-  await expect(suggestion).toHaveCount(0);
+  // 최소 거리 재배치 → 바꾸기 → 목록 순서가 바뀌고 "가장 짧은 순서"라고 알려 준다
+  const reorder = page.getByRole("region", { name: "최소 거리 재배치" });
+  await expect(reorder).toContainText("숙소 → 딤섬집 → 피크 → 트램역");
+  await reorder.getByRole("button", { name: "이 순서로 바꾸기" }).click();
+  await expect(reorder).toContainText("가장 짧은 순서예요");
   const names = route.locator("li span.truncate.font-semibold");
-  await expect(names).toHaveText(["숙소", "딤섬집", "트램역", "피크"]);
+  await expect(names).toHaveText(["숙소", "딤섬집", "피크", "트램역"]);
 
   // 전체 보기: 날짜 줄 목록 → 날짜 칸의 "동선"을 누르면 그날로 돌아온다
   await page.getByRole("tab", { name: "전체" }).click();
@@ -52,6 +52,37 @@ test("동선 지도 - 순서·거리·길찾기, 더 짧은 순서로 바꾸기"
   await page.getByRole("button", { name: "1일차 동선 지도" }).click();
   await expect(page.getByRole("tab", { name: /^1일차/ })).toHaveAttribute("aria-selected", "true");
   await expect(route).toBeVisible();
+
+  await me.context.close();
+});
+
+/** 직접 적은 일정에 지도 위치: 서랍에 위치가 보이고(가로로 넘치지 않게), 동선 번호가 붙고, 뺄 수 있다 */
+test("직접 적은 일정의 지도 위치", async ({ browser }) => {
+  const me = await signIn(browser, "위치");
+  const day = isoDay(0);
+  const trip = await createTripByApi(me, { title: "위치 여행", startDate: day, endDate: isoDay(1), lat: 22.29, lng: 114.17 });
+  await scheduledPlace(me, trip.id, "딤섬집", 22.296, 114.172, day);
+  const item = await (await me.page.request.post(`/api/trips/${trip.id}/itinerary`, { data: { title: "호텔 체크인", dayDate: day } })).json();
+  await me.page.request.put(`/api/itinerary/${item.id}/location`, {
+    data: { version: item.version, lat: 22.2955, lng: 114.1705, address: "침사추이 호텔 · 홍콩 1번지" },
+  });
+  const { page } = me;
+  await page.goto(`/trips/${trip.id}/itinerary`);
+
+  // 위치를 붙인 일정도 동선 거리가 나온다 (딤섬집 → 호텔)
+  const route = page.getByRole("list", { name: "동선" });
+  await expect(route.getByText(/걸어서 약/)).toBeVisible();
+  await route.getByText("호텔 체크인", { exact: true }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toContainText("침사추이 호텔 · 홍콩 1번지");
+  await expect(drawer.getByRole("link", { name: "지도에서 위치 다시 찾기" })).toHaveAttribute("href", `/trips/${trip.id}/itinerary/find?item=${item.id}`);
+  // 휴대폰 폭에서 가로로 넘치지 않는다
+  const overflow = await drawer.locator("form").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  await drawer.getByRole("button", { name: "지도 위치 빼기" }).click();
+  await expect(drawer.getByRole("link", { name: "지도에서 주소 찾기" })).toBeVisible();
+  await expect(route.getByText(/걸어서 약/)).toHaveCount(0);
 
   await me.context.close();
 });

@@ -143,6 +143,41 @@ class ItineraryFlowTest(
     }
 
     @Test
+    fun `직접 적은 일정에 지도 위치를 붙이고 뗀다 (장소는 새로 생기지 않는다)`() {
+        val t = trip()
+        val item = readMap(add(t, t.friend, """{"title":"호텔 체크인","dayDate":"$DAY1"}""").andReturn().response.contentAsString)
+        val id = item.long("id")
+        fun locate(body: String) = mockMvc.put("/api/itinerary/$id/location") {
+            cookie(t.organizer); contentType = MediaType.APPLICATION_JSON; content = body
+        }
+
+        locate("""{"version":0,"lat":22.3,"lng":114.17,"address":"홍콩 침사추이 1"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.title") { value("호텔 체크인") }
+            jsonPath("$.place") { doesNotExist() }
+            jsonPath("$.location.lat") { value(22.3) }
+            jsonPath("$.location.address") { value("홍콩 침사추이 1") }
+            jsonPath("$.version") { value(1) }
+        }
+        mockMvc.get("/api/trips/${t.id}/places") { cookie(t.organizer) }.andExpect { jsonPath("$.length()") { value(0) } }
+        // 예전 version이면 409, 범위 밖 좌표는 400
+        locate("""{"version":0,"lat":1,"lng":1}""").andExpect { status { isConflict() } }
+        locate("""{"version":1,"lat":100,"lng":1}""").andExpect { status { isBadRequest() } }
+        // 시간·메모를 고쳐도 위치는 남는다
+        mockMvc.put("/api/itinerary/$id") {
+            cookie(t.friend); contentType = MediaType.APPLICATION_JSON; content = """{"version":1,"title":"호텔 체크인","memo":"3시부터"}"""
+        }.andExpect { status { isOk() }; jsonPath("$.location.lng") { value(114.17) } }
+        // 떼기
+        locate("""{"version":2}""").andExpect { status { isOk() }; jsonPath("$.location") { doesNotExist() } }
+
+        // 장소 일정은 장소의 위치를 쓴다
+        val placeItem = addPlace(t, confirmedPlace(t, "딤섬집"))
+        mockMvc.put("/api/itinerary/${placeItem.long("id")}/location") {
+            cookie(t.friend); contentType = MediaType.APPLICATION_JSON; content = """{"version":0,"lat":1,"lng":1}"""
+        }.andExpect { status { isBadRequest() } }
+    }
+
+    @Test
     fun `일정의 장소에는 좌표가 같이 온다 (동선 지도용)`() {
         val t = trip()
         addPlace(t, confirmedPlace(t, "딤섬집", ""","lat":22.29,"lng":114.17"""))

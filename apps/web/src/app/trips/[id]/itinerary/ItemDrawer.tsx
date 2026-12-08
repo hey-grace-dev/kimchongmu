@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Trash2Icon } from "lucide-react";
+import Link from "next/link";
+import { MapPinIcon, MapPinOffIcon, MapPinnedIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, fetchItinerary, itemName, type ItineraryItem } from "@/lib/api";
 import { formatDay } from "@/lib/format";
-import { itineraryKey, useDeleteItinerary, useMoveItinerary, useUpdateItinerary } from "@/lib/itineraryQueries";
-import { Button } from "@/components/ui/button";
+import { itineraryKey, useDeleteItinerary, useLocateItinerary, useMoveItinerary, useUpdateItinerary } from "@/lib/itineraryQueries";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +24,10 @@ type Props = {
   onClose: () => void;
 };
 
-/** 일정 하나 고치기: 날짜(그날 맨 뒤로), 시간, 메모, (직접 적은 일정이면) 이름, 일정에서 빼기 */
+/**
+ * 일정 하나 고치기: 날짜(그날 맨 뒤로), 시간, 메모, (직접 적은 일정이면) 이름·지도 위치, 일정에서 빼기.
+ * 휴대폰 폭에 맞춰 칸을 위아래로 쌓아 가로로 넘치지 않게 한다.
+ */
 export function ItemDrawer({ item, onClose, ...rest }: Props) {
   return (
     <Drawer open={item !== undefined} onOpenChange={(open) => !open && onClose()}>
@@ -40,6 +44,7 @@ function ItemForm({ tripId, days, columns, item, onClose }: Props & { item: Itin
   const move = useMoveItinerary(tripId);
   const update = useUpdateItinerary(tripId);
   const del = useDeleteItinerary(tripId);
+  const locate = useLocateItinerary(tripId);
 
   /**
    * 고치기 시작한 순간의 항목(특히 version). 그사이 실시간으로 목록이 바뀌어도 이 값으로 저장해야
@@ -99,6 +104,19 @@ function ItemForm({ tripId, days, columns, item, onClose }: Props & { item: Itin
     }
   }
 
+  function clearLocation() {
+    locate.mutate(
+      { item: base, location: null },
+      {
+        onSuccess: (updated) => {
+          setBase(updated);
+          toast("지도 위치를 뺐어요");
+        },
+        onError: () => toast.error("위치를 빼지 못했어요"),
+      },
+    );
+  }
+
   function remove() {
     del.mutate(item, {
       onSuccess: () => {
@@ -110,21 +128,23 @@ function ItemForm({ tripId, days, columns, item, onClose }: Props & { item: Itin
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md flex-col">
-      <DrawerHeader>
-        <DrawerTitle>{itemName(item)}</DrawerTitle>
+    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md min-w-0 flex-col overflow-x-hidden">
+      <DrawerHeader className="px-5 pb-4">
+        <DrawerTitle className="break-keep">{itemName(item)}</DrawerTitle>
       </DrawerHeader>
-      <div className="flex flex-col gap-4 px-4">
+      <div className="flex min-w-0 flex-col gap-5 px-5 pb-2">
         {isCustom ? (
           <div className="flex flex-col gap-2">
             <Label htmlFor="item-title">이름</Label>
             <Input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
           </div>
         ) : null}
-        <div className="flex gap-3">
-          <div className="flex flex-1 flex-col gap-2">
+
+        {/* 날짜·시간: 반씩 나누되 칸이 내용보다 좁아질 수 있게(min-w-0) → 가로로 넘치지 않는다 */}
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] gap-3">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor="item-day">날짜</Label>
-            <NativeSelect id="item-day" value={day} onChange={(e) => setDay(e.target.value)} className="w-full">
+            <NativeSelect id="item-day" value={day} onChange={(e) => setDay(e.target.value)} className="w-full min-w-0">
               {days.map((d, i) => (
                 <NativeSelectOption key={d} value={d}>
                   {i + 1}일차 · {formatDay(d)}
@@ -132,11 +152,43 @@ function ItemForm({ tripId, days, columns, item, onClose }: Props & { item: Itin
               ))}
             </NativeSelect>
           </div>
-          <div className="flex w-32 flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor="item-time">시간 (선택)</Label>
-            <Input id="item-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            <Input id="item-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-full min-w-0" />
           </div>
         </div>
+        {day !== base.dayDate ? <p className="-mt-3 text-xs text-muted-foreground">그날 일정의 맨 뒤로 옮겨요.</p> : null}
+
+        {isCustom ? (
+          <div className="flex flex-col gap-2">
+            <Label>지도 위치</Label>
+            {base.location ? (
+              <div className="flex min-w-0 items-center gap-2.5 rounded-xl bg-muted px-3 py-2.5">
+                <MapPinIcon className="size-4 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 text-sm break-keep">{base.location.address ?? "지도에서 고른 위치"}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={clearLocation}
+                  disabled={locate.isPending}
+                  aria-label="지도 위치 빼기"
+                >
+                  {locate.isPending ? <Spinner /> : <MapPinOffIcon />}
+                </Button>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">위치를 넣으면 동선 지도에 번호로 표시돼요.</p>
+            )}
+            <Link
+              href={`/trips/${tripId}/itinerary/find?item=${item.id}`}
+              className={buttonVariants({ variant: "outline", className: "w-full" })}
+            >
+              <MapPinnedIcon /> {base.location ? "지도에서 위치 다시 찾기" : "지도에서 주소 찾기"}
+            </Link>
+          </div>
+        ) : null}
+
         <div className="flex flex-col gap-2">
           <Label htmlFor="item-memo">메모 (선택)</Label>
           <textarea
@@ -146,12 +198,11 @@ function ItemForm({ tripId, days, columns, item, onClose }: Props & { item: Itin
             maxLength={500}
             rows={3}
             placeholder="예) 오픈 30분 전 도착, 현금만 받음"
-            className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
         </div>
-        {day !== base.dayDate ? <p className="text-xs text-muted-foreground">그날 일정의 맨 뒤로 옮겨요.</p> : null}
       </div>
-      <DrawerFooter>
+      <DrawerFooter className="gap-2 px-5 pt-4">
         <Button type="submit" size="lg" className="w-full" disabled={saving || (isCustom && !title.trim())}>
           {saving ? <Spinner /> : null} 저장
         </Button>

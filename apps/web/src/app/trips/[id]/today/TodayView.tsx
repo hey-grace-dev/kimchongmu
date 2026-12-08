@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeftIcon, CarTaxiFrontIcon, CloudDownloadIcon, ClockIcon, FileTextIcon, MapIcon, XIcon } from "lucide-react";
-import { itemName, type ItineraryItem } from "@/lib/api";
+import { itemAddress, itemName, type ItineraryItem } from "@/lib/api";
 import { useBookings } from "@/lib/bookingQueries";
 import { bookingTypeOf } from "@/lib/bookings";
 import { daysBetween, formatDay, todayIso } from "@/lib/format";
-import { googleSearchUrl } from "@/lib/googleMaps";
+import { googlePlaceUrl, googleSearchUrl } from "@/lib/googleMaps";
 import { useTabSwipe } from "@/components/useTabSwipe";
 import { useItinerary } from "@/lib/itineraryQueries";
 import { useOfflineSavedAt } from "@/lib/offline";
@@ -30,6 +30,8 @@ function useNowHHMM(): string {
 /** 지도 열기: 직접 넣은 지도 링크가 있으면 그것, 없으면 주소(없으면 이름)로 구글 지도 검색 */
 function mapLink(item: ItineraryItem): string | null {
   if (item.place?.mapUrl) return item.place.mapUrl;
+  // 직접 적은 일정에 지도 위치를 붙였으면 그 좌표로
+  if (item.location) return googlePlaceUrl({ lat: item.location.lat, lng: item.location.lng });
   const query = item.place?.localAddress ?? item.place?.address ?? item.place?.name;
   return query ? googleSearchUrl(query) : null;
 }
@@ -142,7 +144,7 @@ export function TodayView() {
                   {isNext ? <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-primary">다음</span> : null}
                 </div>
                 <h2 className="mt-1 text-lg font-bold">{itemName(item)}</h2>
-                {item.place?.address ? <p className="text-sm text-muted-foreground">{item.place.address}</p> : null}
+                {itemAddress(item) ? <p className="text-sm text-muted-foreground">{itemAddress(item)}</p> : null}
                 {item.memo ? <p className="mt-1 text-sm">{item.memo}</p> : null}
                 {map || local ? (
                   <div className="mt-3 flex gap-2">

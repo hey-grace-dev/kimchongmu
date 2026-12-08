@@ -23,6 +23,9 @@ data class ItineraryPlace(
     val emoji: String? = null,
 )
 
+/** 직접 적은 일정에 붙인 지도 위치 */
+data class ItineraryLocation(val lat: Double, val lng: Double, val address: String?)
+
 data class ItineraryItem(
     val id: Long,
     val tripId: Long,
@@ -33,6 +36,8 @@ data class ItineraryItem(
     val title: String?,
     val version: Int,
     val place: ItineraryPlace?,
+    /** 직접 적은 일정의 지도 위치 (없으면 null). 장소 일정은 place의 좌표를 쓴다 */
+    val location: ItineraryLocation? = null,
 )
 
 /** itinerary_items 테이블을 읽고 쓴다. 장소 정보는 places와 JOIN해서 한 번에 가져온다. */
@@ -57,6 +62,9 @@ class ItineraryRepository(private val jdbc: JdbcTemplate) {
                     rs.getObject("p_lat") as Double?, rs.getObject("p_lng") as Double?,
                     rs.getString("p_google_place_id"), rs.getString("p_emoji"),
                 )
+            },
+            location = (rs.getObject("lat") as Double?)?.let { lat ->
+                (rs.getObject("lng") as Double?)?.let { lng -> ItineraryLocation(lat, lng, rs.getString("address")) }
             },
         )
     }
@@ -108,6 +116,13 @@ class ItineraryRepository(private val jdbc: JdbcTemplate) {
         jdbc.update(
             "UPDATE itinerary_items SET start_time = ?, memo = ?, title = ?, version = version + 1 WHERE id = ? AND version = ?",
             startTime, memo, title, id, expectedVersion,
+        )
+
+    /** 직접 적은 일정의 위치 바꾸기 (null이면 지움). version이 다르면 0 */
+    fun updateLocation(id: Long, location: ItineraryLocation?, expectedVersion: Int): Int =
+        jdbc.update(
+            "UPDATE itinerary_items SET lat = ?, lng = ?, address = ?, version = version + 1 WHERE id = ? AND version = ?",
+            location?.lat, location?.lng, location?.address, id, expectedVersion,
         )
 
     /** 주어진 순서대로 sort_order를 0, 1, 2 … 로 다시 매긴다 */

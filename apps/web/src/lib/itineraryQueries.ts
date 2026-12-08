@@ -10,6 +10,7 @@ import {
   fetchItinerary,
   moveItineraryItem,
   updateItineraryItem,
+  updateItineraryLocation,
   type ItineraryItem,
 } from "@/lib/api";
 import { settleAndRefresh } from "@/lib/queryUtils";
@@ -121,6 +122,18 @@ export function useUpdateItinerary(tripId: number) {
     mutationKey: key,
     mutationFn: ({ item, ...input }: { item: ItineraryItem; startTime: string | null; memo: string | null; title: string | null }) =>
       updateItineraryItem(item.id, { version: item.version, ...input }),
+    onSuccess: (updated) => setItems((items) => items.map((i) => (i.id === updated.id ? updated : i))),
+    onSettled,
+  });
+}
+
+/** 직접 적은 일정의 지도 위치 붙이기·떼기 */
+export function useLocateItinerary(tripId: number) {
+  const { key, setItems, onSettled } = useBase(tripId);
+  return useMutation({
+    mutationKey: key,
+    mutationFn: ({ item, location }: { item: ItineraryItem; location: { lat: number; lng: number; address: string | null } | null }) =>
+      updateItineraryLocation(item.id, item.version, location),
     onSuccess: (updated) => setItems((items) => items.map((i) => (i.id === updated.id ? updated : i))),
     onSettled,
   });

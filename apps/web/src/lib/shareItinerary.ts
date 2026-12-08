@@ -1,12 +1,10 @@
-import { itemName, itemsOfDay, type ItineraryItem } from "@/lib/api";
+import { itemName, itemPoint, itemsOfDay, type ItineraryItem } from "@/lib/api";
 import { googleDirectionsUrl, googlePlaceUrl } from "@/lib/googleMaps";
 import { formatDay } from "@/lib/format";
 
 /** 그날 위치가 있는 장소들로 만든 구글 지도 길찾기 주소 (2곳 이상일 때) */
 export function dayDirectionsUrl(items: ItineraryItem[], day: string): string | null {
-  const stops = itemsOfDay(items, day).flatMap((i) =>
-    i.place?.lat != null && i.place?.lng != null ? [{ lat: i.place.lat, lng: i.place.lng }] : [],
-  );
+  const stops = itemsOfDay(items, day).flatMap((i) => itemPoint(i) ?? []);
   return googleDirectionsUrl(stops);
 }
 
@@ -23,7 +21,8 @@ export function itineraryText(tripTitle: string, items: ItineraryItem[], days: {
     const list = itemsOfDay(items, day);
     if (list.length === 0) return [];
     const lines = list.map((i, n) => {
-      const link = i.place?.lat != null && i.place?.lng != null ? ` ${googlePlaceUrl({ lat: i.place.lat, lng: i.place.lng, googlePlaceId: i.place.googlePlaceId })}` : "";
+      const point = itemPoint(i);
+      const link = point ? ` ${googlePlaceUrl({ ...point, googlePlaceId: i.place?.googlePlaceId })}` : "";
       return `${n + 1}. ${i.startTime ? `${i.startTime} ` : ""}${itemName(i)}${link}`;
     });
     const route = dayDirectionsUrl(items, day);

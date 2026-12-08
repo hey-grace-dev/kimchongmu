@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeftIcon, RotateCwIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
-import { geoPlace, geoSearch, type Place } from "@/lib/api";
+import { geoPlace, geoSearch, itemName, itemPoint, type Place } from "@/lib/api";
 import { usePlaces, useAddPlace } from "@/lib/placeQueries";
 import { daysBetween, formatDay } from "@/lib/format";
-import { useAddItinerary, useItinerary } from "@/lib/itineraryQueries";
+import { useAddItinerary, useItinerary, useLocateItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
 import { distanceMeters, pinElement, useMapLibre, type LatLng } from "@/components/map/useMapLibre";
 import { useGeoEnabled } from "@/components/PlaceSearch";
@@ -31,6 +31,9 @@ const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypt
  * - 지도를 옮기면 "이 지역에서 다시 검색"으로 그 동네에서 다시 찾는다.
  * - 이미 올린 후보는 남색 점으로 같이 보여서, 어디에 몰려 있는지 한눈에 본다.
  *
+ * 위치 모드 (/itinerary/find?item=12): 직접 적은 일정("호텔 체크인")의 "지도에서 주소 찾기"로 들어온다.
+ * - 주소·장소를 찾아 고르면 그 일정에 위치만 붙인다(장소는 새로 만들지 않는다). 동선 지도에 번호로 나온다.
+ *
  * 일정 모드 (/itinerary/find?day=2027-01-10): 일정 탭의 "일정 추가 → 지도에서 장소 찾기"로 들어온다.
  * - 고른 곳을 후보가 아니라 그날 일정 맨 뒤에 바로 넣고(서버가 확정 장소로 함께 만든다), 일정 탭으로 돌아간다.
  * - 이미 확정된 같은 장소가 일정 밖에 있으면 그 장소를 넣는다. 투표 중인 후보는 총무가 확정해야 넣을 수 있다.
@@ -43,10 +46,15 @@ export function ExploreView() {
   const addToDay = useAddItinerary(trip.id);
   const { data: items } = useItinerary(trip.id);
   const router = useRouter();
-  const dayParam = useSearchParams().get("day");
+  const params = useSearchParams();
+  const dayParam = params.get("day");
+  const itemParam = Number(params.get("item"));
+  // 위치 모드: 직접 적은 일정일 때만
+  const locItem = itemParam ? items?.find((i) => i.id === itemParam && i.place === null) : undefined;
+  const locate = useLocateItinerary(trip.id);
   const days = trip.startDate && trip.endDate ? daysBetween(trip.startDate, trip.endDate) : [];
   // 일정 모드: 여행 기간 안의 날짜일 때만
-  const day = dayParam && days.includes(dayParam) ? dayParam : null;
+  const day = !itemParam && dayParam && days.includes(dayParam) ? dayParam : null;
   const dayLabel = day ? `${days.indexOf(day) + 1}일차 ${formatDay(day)}` : null;
 
   const container = useRef<HTMLDivElement>(null);
@@ -58,12 +66,13 @@ export function ExploreView() {
   const recentered = useRef(false);
   useEffect(() => {
     if (start || recentered.current || !loaded || !places || !items) return;
-    const dayStops = day ? items.filter((i) => i.dayDate === day && i.place?.lat != null).map((i) => i.place!) : [];
-    const near = dayStops.at(-1) ?? places.find((p) => p.lat != null && p.lng != null);
+    const nearDay = day ?? locItem?.dayDate;
+    const dayStops = nearDay ? items.filter((i) => i.dayDate === nearDay).flatMap((i) => itemPoint(i) ?? []) : [];
+    const near = locItem?.location ?? dayStops.at(-1) ?? places.find((p) => p.lat != null && p.lng != null);
     if (near?.lat == null || near.lng == null) return;
     recentered.current = true;
     loaded.map.jumpTo({ center: [near.lng, near.lat], zoom: 14 });
-  }, [start, loaded, places, items, day]);
+  }, [start, loaded, places, items, day, locItem]);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Found[]>([]);
@@ -126,16 +135,25 @@ export function ExploreView() {
 
   // 지도에서 가게·명소 이름을 누르면: 검색이 켜져 있으면 그 이름으로 그 자리 근처를 찾아 가장 가까운 곳을, 꺼져 있으면 지도 정보 그대로
   const geoEnabledRef = useRef(geoEnabled);
+  // 위치 모드에서는 이름 없는 빈 자리를 눌러도 그 자리를 고른다 (주소 검색이 안 될 때, 검색에 안 나오는 곳)
+  const locateModeRef = useRef(!!itemParam);
   useEffect(() => {
     geoEnabledRef.current = geoEnabled;
-  }, [geoEnabled]);
+    locateModeRef.current = !!itemParam;
+  }, [geoEnabled, itemParam]);
 
   useEffect(() => {
     if (!loaded) return;
     const { map } = loaded;
     const onClick = async (e: import("maplibre-gl").MapMouseEvent) => {
       const feature = map.queryRenderedFeatures(e.point).find((f) => f.sourceLayer === "poi" && f.properties?.name);
-      if (!feature) return;
+      if (!feature) {
+        if (locateModeRef.current) {
+          const { lat, lng } = e.lngLat;
+          choose({ key: `pin:${lat.toFixed(5)},${lng.toFixed(5)}`, placeId: null, name: "지도에서 고른 위치", address: null, lat, lng, category: "etc", mapUrl: null });
+        }
+        return;
+      }
       const name = String(feature.properties["name:ko"] ?? feature.properties.name);
       const at: LatLng =
         feature.geometry.type === "Point"
@@ -255,8 +273,25 @@ export function ExploreView() {
     }
   }
 
+  async function locateSelected() {
+    if (!selected || !locItem) return;
+    setAdding(true);
+    try {
+      await locate.mutateAsync({
+        item: locItem,
+        location: { lat: selected.lat, lng: selected.lng, address: selected.address ? `${selected.name} · ${selected.address}` : selected.name },
+      });
+      toast.success(`"${itemName(locItem)}" 위치를 정했어요`);
+      router.push(`/trips/${trip.id}/itinerary`);
+    } catch {
+      toast.error("위치를 정하지 못했어요");
+      setAdding(false);
+    }
+  }
+
   async function addSelected() {
     if (!selected) return;
+    if (locItem) return locateSelected();
     if (day) return addSelectedToDay();
     setAdding(true);
     try {
@@ -282,10 +317,15 @@ export function ExploreView() {
 
   return (
     <>
-      <Link href={`/trips/${trip.id}${day ? "/itinerary" : ""}`} className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-        <ArrowLeftIcon className="size-4" /> {day ? "일정" : trip.title}
+      <Link
+        href={`/trips/${trip.id}${day || itemParam ? "/itinerary" : ""}`}
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+      >
+        <ArrowLeftIcon className="size-4" /> {day || itemParam ? "일정" : trip.title}
       </Link>
-      <h1 className="mt-2 text-2xl font-bold">{dayLabel ? `${dayLabel}에 넣을 곳` : "지도에서 찾기"}</h1>
+      <h1 className="mt-2 text-2xl font-bold break-keep">
+        {locItem ? `"${itemName(locItem)}" 위치 찾기` : dayLabel ? `${dayLabel}에 넣을 곳` : "지도에서 찾기"}
+      </h1>
 
       {geoEnabled ? (
         <form onSubmit={onSubmit} className="mt-4 flex gap-2" role="search">
@@ -293,7 +333,7 @@ export function ExploreView() {
             aria-label="장소 검색"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="딤섬, 야경, 카페 … 이름이나 종류"
+            placeholder={itemParam ? "주소나 장소 이름 (예: 호텔 이름)" : "딤섬, 야경, 카페 … 이름이나 종류"}
             enterKeyHint="search"
             maxLength={100}
           />
@@ -302,7 +342,11 @@ export function ExploreView() {
           </Button>
         </form>
       ) : (
-        <p className="mt-3 text-sm text-muted-foreground">장소 검색이 꺼져 있어요. 지도에 보이는 가게·명소 이름을 눌러 고를 수 있어요.</p>
+        <p className="mt-3 text-sm text-muted-foreground break-keep">
+          {itemParam
+            ? "주소 검색이 꺼져 있어요. 지도의 원하는 자리나 가게·명소 이름을 눌러 위치를 정해요."
+            : "장소 검색이 꺼져 있어요. 지도에 보이는 가게·명소 이름을 눌러 고를 수 있어요."}
+        </p>
       )}
 
       <div className="relative mt-3">
@@ -320,7 +364,11 @@ export function ExploreView() {
         ) : null}
         {!loaded ? <div className="absolute inset-0 flex items-center justify-center"><Spinner /></div> : null}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">지도의 가게·명소 이름을 눌러도 찾아줘요. 남색 점은 이미 올린 후보예요.</p>
+      <p className="mt-1 text-xs text-muted-foreground break-keep">
+        {itemParam
+          ? "검색하거나, 지도의 원하는 자리를 눌러 위치를 정해요."
+          : "지도의 가게·명소 이름을 눌러도 찾아줘요. 남색 점은 이미 올린 후보예요."}
+      </p>
       {notice ? <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
       <PlaceInfoDrawer
@@ -329,7 +377,7 @@ export function ExploreView() {
         onClose={() => selected && setDismissedKey(selected.key)}
         existing={existing}
         scheduled={existingScheduled}
-        dayMode={day !== null}
+        mode={itemParam ? "locate" : day !== null ? "day" : "candidate"}
         adding={adding}
         onAdd={() => void addSelected()}
       />
