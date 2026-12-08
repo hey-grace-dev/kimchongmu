@@ -20,7 +20,7 @@ async function swipeLeft(target: Locator, distance = 160) {
 }
 
 /** 후보가 5곳 이상이면 3곳씩 묶어 넘겨 보고, 목록 밑의 "후보 추가"로 서랍이 열린다 */
-test("후보 5곳부터 슬라이드로 넘겨 보기", async ({ browser }) => {
+test("후보 5곳부터 점·화살표로 넘겨 보기, 장 안 카드 밀기", async ({ browser }) => {
   const me = await signIn(browser, "슬라이드");
   const trip = await createTripByApi(me, { title: "슬라이드 여행" });
   for (const name of ["가", "나", "다", "라", "마", "바"]) {
@@ -35,6 +35,23 @@ test("후보 5곳부터 슬라이드로 넘겨 보기", async ({ browser }) => {
   await expect(page.getByRole("button", { name: /장 보기$/ })).toHaveCount(2);
   await second.click();
   await expect(second).toHaveAttribute("aria-current", "true");
+  // 화살표로도 넘긴다
+  await page.getByRole("button", { name: "이전 장" }).click();
+  await expect(page.getByRole("button", { name: "1장 보기" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "다음 장" }).click();
+  await expect(second).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "이전 장" }).click();
+
+  // 장 안의 카드도 왼쪽으로 밀면 버튼이 나온다 (장은 손짓으로 넘어가지 않는다)
+  const card = pages.getByText("후보가", { exact: true });
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 5, { steps: 5 });
+  await page.mouse.move(box.x + 20, box.y + 5, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "후보가 지우기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1장 보기" })).toHaveAttribute("aria-current", "true");
 
   await page.getByRole("button", { name: "후보 추가" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

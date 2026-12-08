@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 
@@ -8,9 +9,9 @@ import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/com
 const PER_PAGE = 3;
 
 /**
- * 후보가 많을 때 몇 개씩 묶어 옆으로 넘기는 슬라이드 (shadcn Carousel = embla).
- * 아래 점: 지금 몇 번째 장인지. 눌러서 그 장으로 간다.
- * 카드 안의 "…" 메뉴에 확정·빼기·지우기가 있어서, 슬라이드 안 카드는 밀기 버튼 없이 그린다 (손짓이 겹치지 않게).
+ * 후보가 많을 때 몇 개씩 묶어 장으로 나누는 목록 (shadcn Carousel = embla).
+ * 장은 아래 점이나 ‹ › 화살표를 눌러서만 넘긴다. 옆으로 미는 손짓은 카드 밀기(확정·빼기·지우기 버튼)에 쓰려고
+ * 슬라이드 끌기(watchDrag)는 꺼 두었다 (손짓이 겹치지 않게).
  */
 export function CandidatePages<T>({ items, render, label }: { items: T[]; render: (item: T) => ReactNode; label: string }) {
   const [api, setApi] = useState<CarouselApi>();
@@ -41,7 +42,7 @@ export function CandidatePages<T>({ items, render, label }: { items: T[]; render
 
   return (
     <div>
-      <Carousel setApi={setApi} opts={{ align: "start" }} aria-label={label}>
+      <Carousel setApi={setApi} opts={{ align: "start", watchDrag: false }} aria-label={label}>
         {/* 장마다 높이가 달라도(마지막 장은 덜 찬다) 위쪽을 맞춘다 */}
         <CarouselContent className="items-start">
           {pages.map((page, i) => (
@@ -51,7 +52,16 @@ export function CandidatePages<T>({ items, render, label }: { items: T[]; render
           ))}
         </CarouselContent>
       </Carousel>
-      <div className="mt-3 flex justify-center gap-1.5">
+      <div className="mt-3 flex items-center justify-center gap-1.5">
+        <button
+          type="button"
+          aria-label="이전 장"
+          disabled={current === 0}
+          onClick={() => api?.scrollPrev()}
+          className="flex size-8 items-center justify-center rounded-full text-primary hover:bg-muted disabled:text-muted-foreground/40"
+        >
+          <ChevronLeftIcon className="size-4" />
+        </button>
         {pages.map((_, i) => (
           <button
             key={i}
@@ -64,6 +74,15 @@ export function CandidatePages<T>({ items, render, label }: { items: T[]; render
             <span className={cn("block h-1.5 rounded-full transition-all", i === current ? "w-5 bg-primary" : "w-1.5 bg-muted-foreground/30")} />
           </button>
         ))}
+        <button
+          type="button"
+          aria-label="다음 장"
+          disabled={current === pages.length - 1}
+          onClick={() => api?.scrollNext()}
+          className="flex size-8 items-center justify-center rounded-full text-primary hover:bg-muted disabled:text-muted-foreground/40"
+        >
+          <ChevronRightIcon className="size-4" />
+        </button>
       </div>
     </div>
   );

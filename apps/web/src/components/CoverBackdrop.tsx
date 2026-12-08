@@ -12,7 +12,8 @@ export function CoverBackdrop({ url, className }: { url: string | null | undefin
       {/* 로그인 쿠키로 받는 사진이라 next/image(서버에서 줄이기) 대신 그냥 img */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt="" className="size-full object-cover" />
-      <span className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/30 to-black/65" />
+      {/* 밝은 사진에서도 흰 글씨·요약 박스가 보이게 충분히 어둡게 (예전 45→30→65%는 밝은 사진에서 글씨가 묻혔다) */}
+      <span className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/75" />
     </span>
   );
 }

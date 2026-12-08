@@ -130,7 +130,11 @@ export function TripHero({ facts, title }: { facts: ReactNode; title: string }) 
               <Link
                 href={s.href}
                 onClick={(e) => scrollToHash(e, s.href)}
-                className="relative flex flex-col items-center rounded-2xl bg-white/10 px-1 backdrop-blur-sm py-2.5 text-center transition-colors hover:bg-white/15"
+                className={cn(
+                  "relative flex flex-col items-center rounded-2xl px-1 py-2.5 text-center transition-colors",
+                  // 표지 사진 위에서는 어두운 박스 + 옅은 테두리로 사진과 구분되게, 남색 위에서는 예전처럼 흰색 10%
+                  trip.coverUrl ? "bg-black/35 ring-1 ring-white/15 backdrop-blur-sm" : "bg-white/10 hover:bg-white/15",
+                )}
               >
                 <span className="text-[11px] text-on-hero/70">{s.label}</span>
                 <span className="mt-0.5 max-w-full truncate text-[15px] font-extrabold tabular-nums">{s.value}</span>
