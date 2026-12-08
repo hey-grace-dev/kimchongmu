@@ -239,7 +239,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
         <div className="mt-3 flex flex-col gap-5">
           {confirmed.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold text-primary">확정 {confirmed.length}곳</h3>
+              <h3 className="text-xs font-semibold text-primary">확정</h3>
               {/* 확정도 계속 쌓이니 후보처럼 5곳부터 3곳씩 묶어 옆으로 넘긴다 */}
               {confirmed.length >= 5 ? (
                 <CandidatePages items={confirmed} render={(p) => card(p)} label="확정된 곳" />
@@ -249,7 +249,8 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
             </div>
           ) : null}
           {candidates.length > 0 ? (
-            <div className="flex flex-col gap-2">
+            // "아직 투표 안 한 후보" 알림·요약의 "후보"를 누르면 여기(#vote)로 바로 온다
+            <div id="vote" className="flex scroll-mt-4 flex-col gap-2">
               <h3 className="text-xs font-semibold text-muted-foreground">투표</h3>
               {/* 5곳부터는 길어지니 3곳씩 묶어 옆으로 넘긴다 */}
               {candidates.length >= 5 ? (

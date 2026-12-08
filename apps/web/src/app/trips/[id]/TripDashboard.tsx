@@ -55,7 +55,7 @@ function useTripSummary() {
   const base = `/trips/${trip.id}`;
 
   const stats: Stat[] = [
-    { href: `${base}#places`, label: "후보", value: `${candidates.length}곳` },
+    { href: `${base}#vote`, label: "후보", value: `${candidates.length}곳` },
     { href: `${base}/itinerary`, label: "일정", value: `${items.length}개` },
     { href: `${base}/bookings`, label: "할 일", value: bookings.length > 0 && todo.length === 0 ? "완료" : `${todo.length}개`, alert: overdue > 0 },
     {
@@ -73,7 +73,7 @@ function useTripSummary() {
       : mine > 0
         ? { text: `내가 맡은 예약 ${mine}개가 남았어요`, href: `${base}/bookings` }
         : notVoted > 0
-          ? { text: `아직 투표 안 한 후보가 ${notVoted}곳 있어요`, href: `${base}#places` }
+          ? { text: `아직 투표 안 한 후보가 ${notVoted}곳 있어요`, href: `${base}#vote` }
           : unscheduled > 0
             ? { text: `확정 장소 ${unscheduled}곳을 일정에 넣어 주세요`, href: `${base}/itinerary` }
             : null;
@@ -83,7 +83,8 @@ function useTripSummary() {
 /** 같은 화면 안(#places)으로 가는 링크는 주소가 이미 #places면 다시 눌러도 움직이지 않는다 → 직접 스크롤 */
 function scrollToHash(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
   const hash = href.split("#")[1];
-  const target = hash ? document.getElementById(hash) : null;
+  // 투표 목록이 없으면(후보 0곳) 장소 영역 맨 위로
+  const target = hash ? (document.getElementById(hash) ?? document.getElementById("places")) : null;
   if (!target) return;
   e.preventDefault();
   target.scrollIntoView({ block: "start" });
