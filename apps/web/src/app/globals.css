@@ -161,4 +161,35 @@
     /* 카카오톡 인앱 브라우저에서 글자 크기 자동 확대 방지 */
     -webkit-text-size-adjust: 100%;
   }
+  /*
+   * 아이폰 사파리의 날짜·시간 칸은 자기만의 최소 폭이 있어 width를 줘도 칸 밖으로 넘친다.
+   * 기본 모양을 끄고 최소 폭을 0으로 해 부모 폭에 맞춘다.
+   */
+  input[type="time"],
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input[type="time"]::-webkit-date-and-time-value,
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  /* 스크롤바는 가로·세로 모두 얇게 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
+  }
 }

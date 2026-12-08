@@ -129,7 +129,7 @@ function ItemForm({ tripId, days, columns, item, onClose }: Props & { item: Itin
 
   return (
     <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md min-w-0 flex-col overflow-x-hidden">
-      <DrawerHeader className="px-5 pb-4">
+      <DrawerHeader className="px-5 pt-5 pb-6">
         <DrawerTitle className="break-keep">{itemName(item)}</DrawerTitle>
       </DrawerHeader>
       <div className="flex min-w-0 flex-col gap-5 px-5 pb-2">

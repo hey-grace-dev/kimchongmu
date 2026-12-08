@@ -10,6 +10,7 @@ import { useItinerary } from "@/lib/itineraryQueries";
 import { formatMoney } from "@/lib/money";
 import { usePlaces } from "@/lib/placeQueries";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { Character } from "@/components/brand/Brand";
 import { CoverBackdrop } from "@/components/CoverBackdrop";
 import { CoverPicker } from "./CoverPicker";
@@ -102,7 +103,7 @@ export function TripHero({ facts, title }: { facts: ReactNode; title: string }) 
     <section
       aria-labelledby="trip-title"
       // 레이아웃의 바깥 여백(px-5, pt-6)을 넘어 화면 끝까지 칠한다
-      className="relative -mx-5 -mt-6 overflow-hidden bg-hero px-5 pt-7 pb-14 text-on-hero"
+      className={cn("relative -mx-5 -mt-6 overflow-hidden px-5 pt-7 pb-14 text-on-hero", trip.coverUrl ? "bg-black" : "bg-hero")}
     >
       {/* 표지 사진이 있으면 남색 위에 깔린다. 없으면 기본 남색 */}
       <CoverBackdrop url={trip.coverUrl} />

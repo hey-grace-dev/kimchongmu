@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, MapPinIcon, UsersIcon } from "lucide-react";
+import { ChevronLeftIcon, MapPinIcon, UsersIcon } from "lucide-react";
 import { fetchMemories, fetchMyTrips, type MemoryStop, type TripSummary } from "@/lib/api";
 import { useMe } from "@/lib/expenseQueries";
 import { daysUntil, formatDateRangeShort, todayIso, tripTiming } from "@/lib/format";
@@ -11,6 +11,7 @@ import { Character } from "@/components/brand/Brand";
 import { CoverBackdrop } from "@/components/CoverBackdrop";
 import { KakaoLoginButton } from "@/components/KakaoLoginButton";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 /** 카드에 이모지로 보여 줄 다녀온 곳 수. 넘치면 "외 n곳" */
 const SHOWN_STOPS = 10;
@@ -43,7 +44,7 @@ export function PastTrips() {
           aria-label="홈으로"
           className="inline-flex size-10 items-center justify-center rounded-full bg-white/15 text-on-hero backdrop-blur-sm transition-colors hover:bg-white/25"
         >
-          <ArrowLeftIcon className="size-5" />
+          <ChevronLeftIcon className="size-6" />
         </Link>
         <Character onDark className="pointer-events-none absolute top-10 right-5 w-[64px] -rotate-3" />
         <h1 className="mt-4 text-[26px] leading-tight font-extrabold">지난 여행</h1>
@@ -101,7 +102,7 @@ function MemoryCard({ trip, stops }: { trip: TripSummary; stops: MemoryStop[] | 
       href={`/trips/${trip.id}`}
       className="block overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
     >
-      <div className="relative flex h-36 flex-col justify-end bg-hero px-4 pb-3.5 text-on-hero">
+      <div className={cn("relative flex h-36 flex-col justify-end px-4 pb-3.5 text-on-hero", trip.coverUrl ? "bg-black" : "bg-hero")}>
         <CoverBackdrop url={trip.coverUrl} />
         {trip.coverUrl ? null : <Character onDark className="pointer-events-none absolute top-4 right-4 w-[52px] rotate-3 opacity-90" />}
         <p className="relative text-xs text-on-hero/80">
