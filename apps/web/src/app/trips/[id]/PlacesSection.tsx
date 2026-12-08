@@ -14,10 +14,13 @@ import {
   RotateCcwIcon,
   SearchIcon,
   SmileIcon,
+  TicketIcon,
   Trash2Icon,
   XCircleIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AFFILIATE_REL, klookUrl } from "@/lib/affiliate";
+import { useCurrentTrip } from "./TripContext";
 import { ApiError, type Place } from "@/lib/api";
 import { useChangePlaceStatus, useDeletePlace, usePlaces, useVote } from "@/lib/placeQueries";
 import { categoryOf, sortCandidates } from "@/lib/places";
@@ -56,6 +59,7 @@ type Props = { tripId: number; isOrganizer: boolean; center?: { lat: number; lng
 
 /** 여행 화면의 "가고 싶은 곳" 영역: 확정된 장소 / 후보(표 많은 순) / 제외된 장소 */
 export function PlacesSection({ tripId, isOrganizer, center }: Props) {
+  const { city } = useCurrentTrip();
   const { data, isError } = usePlaces(tripId);
   const geoEnabled = useGeoEnabled();
   const [view, setView] = useState<"list" | "map">("list");
@@ -138,6 +142,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
         onVote={() => toggleVote(place)}
         onStatus={(action) => changeStatus(place, action)}
         onDelete={() => remove(place)}
+        city={city}
         onEmoji={() => setEmojiFor(place)}
         onOpenPhoto={() => setPhoto({ googlePlaceId: place.googlePlaceId, name: place.name, address: place.address })}
       />
@@ -289,13 +294,22 @@ type CardProps = {
   onEmoji: () => void;
   /** 카드(버튼·링크 밖)를 누르면 사진 크게 보기 */
   onOpenPhoto: () => void;
+  /** 여행 도시 (입장권·투어 검색어에 붙인다) */
+  city: string | null;
 };
 
-function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onEmoji, onOpenPhoto }: CardProps) {
+/** 입장권·투어가 있을 만한 분류 (맛집·카페·쇼핑은 뺀다) */
+const TICKET_CATEGORIES = new Set(["sight", "activity", "etc"]);
+
+function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onEmoji, onOpenPhoto, city }: CardProps) {
   const { icon: CategoryIcon, label } = categoryOf(place.category);
   const canEdit = isOrganizer || place.addedByMe;
   const canDelete = place.status === "candidate" && canEdit;
-  const showMenu = canEdit;
+  // 관광·체험이면 누구에게나 "입장권·투어 찾기"(클룩 제휴 링크)가 있어 메뉴를 보여 준다
+  const ticketQuery = TICKET_CATEGORIES.has(place.category ?? "etc") && place.status !== "dropped"
+    ? city && !place.name.includes(city) ? `${city} ${place.name}` : place.name
+    : null;
+  const showMenu = canEdit || ticketQuery !== null;
 
   return (
     <article
@@ -388,9 +402,18 @@ function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onEm
                   <RotateCcwIcon /> 다시 후보로
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem onClick={onEmoji}>
-                <SmileIcon /> 이모지 바꾸기
-              </DropdownMenuItem>
+              {ticketQuery ? (
+                <DropdownMenuItem
+                  render={<a href={klookUrl(ticketQuery)} target="_blank" rel={AFFILIATE_REL} />}
+                >
+                  <TicketIcon /> 입장권·투어 찾기
+                </DropdownMenuItem>
+              ) : null}
+              {canEdit ? (
+                <DropdownMenuItem onClick={onEmoji}>
+                  <SmileIcon /> 이모지 바꾸기
+                </DropdownMenuItem>
+              ) : null}
               {canDelete ? (
                 <>
                   <DropdownMenuSeparator />
