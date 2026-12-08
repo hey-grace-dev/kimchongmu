@@ -31,6 +31,10 @@ test("후보 5곳부터 점·화살표로 넘겨 보기, 장 안 카드 밀기",
 
   const pages = page.getByRole("region", { name: "투표 중인 후보" });
   await expect(pages).toBeVisible();
+  // "아직 투표 안 한 후보" 알림을 누르면 확정이 아니라 투표 목록으로 간다
+  await page.getByRole("link", { name: /아직 투표 안 한 후보/ }).click();
+  await expect(page).toHaveURL(/#vote$/);
+  await expect(page.getByRole("heading", { name: "투표", exact: true })).toBeInViewport();
   const second = page.getByRole("button", { name: "2장 보기" });
   await expect(page.getByRole("button", { name: /장 보기$/ })).toHaveCount(2);
   await second.click();
