@@ -11,7 +11,7 @@ async function scheduledPlace(user: User, tripId: number, name: string, lat: num
 
 /**
  * 일정 화면(위 지도 + 아래 시트): 1일차 일정이 번호 순서대로 거리·도보 시간과 함께 보이고, 구글 지도 길찾기 링크가 있고,
- * 지그재그로 짠 순서는 "최소 거리로 재배치"(처음·끝은 그대로)를 누르면 사이 순서가 바뀐다.
+ * 지그재그로 짠 순서는 "최단 거리" 서랍(처음·끝은 그대로)에서 바꾸면 사이 순서가 바뀐다.
  */
 test("동선 지도 - 순서·거리·길찾기, 최소 거리로 재배치", async ({ browser }) => {
   const me = await signIn(browser, "동선");
@@ -38,11 +38,15 @@ test("동선 지도 - 순서·거리·길찾기, 최소 거리로 재배치", as
   await expect(directions).toHaveAttribute("href", /google\.com\/maps\/dir\/\?api=1&origin=22\.295/);
   await expect(directions).toHaveAttribute("href", /waypoints=/);
 
-  // 최소 거리 재배치 → 바꾸기 → 목록 순서가 바뀌고 "가장 짧은 순서"라고 알려 준다
+  // 날짜 제목 옆 "최단 거리" → 서랍에서 바꾸기 → 목록 순서가 바뀌고 "가장 짧은 순서"라고 알려 준다
+  await page.getByRole("button", { name: "최단 거리" }).click();
   const reorder = page.getByRole("region", { name: "최소 거리 재배치" });
   await expect(reorder).toContainText("숙소 → 딤섬집 → 피크 → 트램역");
   await reorder.getByRole("button", { name: "이 순서로 바꾸기" }).click();
   await expect(reorder).toContainText("가장 짧은 순서예요");
+  // 서랍을 닫으면 목록이 새 순서로
+  await page.keyboard.press("Escape");
+  await expect(reorder).toHaveCount(0);
   const names = route.locator("li span.truncate.font-semibold");
   await expect(names).toHaveText(["숙소", "딤섬집", "피크", "트램역"]);
 

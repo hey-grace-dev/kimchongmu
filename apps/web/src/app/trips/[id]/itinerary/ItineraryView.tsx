@@ -18,7 +18,7 @@ import { EditDatesDrawer } from "../TripEditDrawers";
 import { AddItemDrawer, type AddTarget } from "./AddItemDrawer";
 import { ItineraryBoard } from "./ItineraryBoard";
 import { ALL, dayColor, pathLength, stopsOf } from "./routePlan";
-import { FullscreenMap, RouteActions, RouteMap } from "./RouteView";
+import { FullscreenMap, ReorderButton, RouteActions, RouteMap } from "./RouteView";
 
 /**
  * 일정 탭 (시안 3: 지도 먼저 + 아래 시트)
@@ -152,15 +152,18 @@ export function ItineraryView() {
 
         <div className={cn(unscheduled.length > 0 && "mt-5")}>{chips}</div>
 
-        <div className="mt-4 flex items-baseline justify-between gap-2">
+        <div className="mt-4 flex items-center justify-between gap-2">
           <h2 className="text-[19px] font-extrabold">
             {current ? formatDay(current.day) : "전체 일정"}{" "}
             <span className="text-point">{current ? `${dayItems}곳` : `${items?.length ?? 0}곳`}</span>
           </h2>
-          {current && current.stops.length > 1 ? (
-            <span className="text-xs text-muted-foreground">직선 {formatDistance(pathLength(current.stops))}</span>
+          {current && items !== undefined ? (
+            <ReorderButton tripId={trip.id} day={current.day} dayLabel={current.label} stops={current.stops} items={items} />
           ) : null}
         </div>
+        {current && current.stops.length > 1 ? (
+          <p className="mt-1 text-xs text-muted-foreground">직선 {formatDistance(pathLength(current.stops))}</p>
+        ) : null}
         {current && current.missing > 0 ? (
           <p className="mt-1 text-xs text-muted-foreground">위치가 없는 일정 {current.missing}개는 지도에 없어요.</p>
         ) : null}
@@ -183,7 +186,7 @@ export function ItineraryView() {
               onShowRoute={setDay}
             />
           )}
-          {current && items !== undefined ? <RouteActions tripId={trip.id} day={current.day} stops={current.stops} items={items} /> : null}
+          {current && items !== undefined ? <RouteActions stops={current.stops} /> : null}
         </div>
 
         {items !== undefined && items.length === 0 && unscheduled.length === 0 ? (

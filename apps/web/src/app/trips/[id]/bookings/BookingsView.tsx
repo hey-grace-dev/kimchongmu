@@ -48,8 +48,8 @@ export function BookingsView() {
             </Button>
           ) : null}
         </div>
-        <Tabs value={view} onValueChange={(v) => setView(v as View)} className="mt-4">
-          <TabsList aria-label="보기" className="h-10 w-full rounded-xl bg-on-hero/12">
+        <Tabs value={view} onValueChange={(v) => setView(v as View)} className="mt-5">
+          <TabsList aria-label="보기" className="w-full rounded-xl bg-on-hero/12 p-1 group-data-horizontal/tabs:h-12">
             {(["bookings", "packing"] as const).map((v) => (
               <TabsTrigger
                 key={v}

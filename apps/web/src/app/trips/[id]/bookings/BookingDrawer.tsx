@@ -102,14 +102,14 @@ function BookingForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md flex-col">
-      <DrawerHeader>
+    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md min-w-0 flex-col overflow-x-hidden">
+      <DrawerHeader className="px-5 pt-5 pb-6">
         <DrawerTitle>{booking ? "예약·할 일 고치기" : "예약·할 일 추가"}</DrawerTitle>
       </DrawerHeader>
 
-      <div className="flex flex-col gap-4 px-4">
+      <div className="flex min-w-0 flex-col gap-5 px-5 pb-2">
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">분류</legend>
+          <legend className="mb-2.5 text-sm font-medium">분류</legend>
           <div className="flex flex-wrap gap-2">
             {bookingTypes.map(({ value, label, icon: Icon }) => (
               <button
@@ -142,8 +142,8 @@ function BookingForm({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor="booking-assignee">담당</Label>
             <NativeSelect
               id="booking-assignee"
@@ -159,7 +159,7 @@ function BookingForm({
               ))}
             </NativeSelect>
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor="booking-due">마감일</Label>
             {duePicker.trigger({ id: "booking-due", placeholder: "없음" })}
           </div>
@@ -185,7 +185,7 @@ function BookingForm({
         )}
       </div>
 
-      <DrawerFooter>
+      <DrawerFooter className="px-5 pt-4">
         <Button type="submit" size="lg" className="w-full" disabled={saving}>
           {saving ? <Spinner /> : null}
           {saving ? "저장하는 중…" : booking ? "저장" : "추가"}
