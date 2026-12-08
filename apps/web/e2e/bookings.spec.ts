@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createTripByApi, joinByApi, signIn } from "./helpers";
 
-/** 총무가 친구에게 할 일을 맡기면 친구에게 "내가 맡은 일"로 보이고, 공용 준비물은 서로 실시간으로 보인다 */
+/** 총무가 친구에게 할 일을 맡기면 친구에게 "내가 담당"으로 보이고, 공용 준비물은 서로 실시간으로 보인다 */
 test("할 일 맡기기 → 담당자가 완료, 공용 준비물 실시간 공유", async ({ browser }) => {
   const organizer = await signIn(browser, "총무");
   const friend = await signIn(browser, "친구");
@@ -16,9 +16,9 @@ test("할 일 맡기기 → 담당자가 완료, 공용 준비물 실시간 공�
   await organizer.page.locator('form button[type="submit"]').click();
   await expect(organizer.page.getByRole("checkbox", { name: "호텔 예약 완료" })).toBeVisible();
 
-  // 친구: 내가 맡은 일에 보이고, 완료 체크
+  // 친구: "내가 담당"으로 보이고, 완료 체크
   await friend.page.goto(`/trips/${trip.id}/bookings`);
-  await expect(friend.page.getByText("내가 맡은 일 1")).toBeVisible();
+  await expect(friend.page.getByText(/내가 담당/)).toBeVisible();
   await friend.page.getByRole("checkbox", { name: "호텔 예약 완료" }).click();
   await expect(friend.page.getByText("모두 끝났어요")).toBeVisible();
 
