@@ -91,14 +91,25 @@ export default function PrivacyPage() {
         </ul>
       </Section>
 
-      <Section title="6. 내 권리">
+      <Section title="6. 제휴 링크">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            숙소·입장권·준비물 등을 찾아볼 수 있게 바깥 예약·쇼핑 사이트(부킹닷컴, 클룩, 쿠팡 등)로 가는 링크를 보여 줍니다. 이 링크로
+            예약·구매하면 김총무가 수수료를 받을 수 있지만, 가격은 같습니다.
+          </li>
+          <li>링크에는 여행 도시·날짜·인원 수, 장소나 물건 이름만 들어갑니다. 이름·연락처 같은 개인정보는 넘기지 않습니다.</li>
+          <li>링크를 누른 뒤의 예약·결제는 그 사이트의 약관과 개인정보 처리방침을 따릅니다.</li>
+        </ul>
+      </Section>
+
+      <Section title="7. 내 권리">
         <p>
           내 정보를 보거나, 고치거나, 지우거나, 처리를 멈춰 달라고 요청할 수 있습니다. 아래 연락처로 알려 주시면 확인 후 바로
           처리합니다. 만 14세 미만은 이용할 수 없습니다.
         </p>
       </Section>
 
-      <Section title="7. 문의">
+      <Section title="8. 문의">
         <p>
           개인정보 보호 책임자: 김총무 운영자
           <br />
@@ -110,7 +121,7 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
-      <Section title="8. 바뀔 때">
+      <Section title="9. 바뀔 때">
         <p>이 방침이 바뀌면 시행 7일 전부터 이 페이지에 알립니다.</p>
       </Section>
     </main>

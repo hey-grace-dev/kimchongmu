@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { CheckIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, ExternalLinkIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Booking } from "@/lib/api";
 import { useBookings, useSetBookingStatus } from "@/lib/bookingQueries";
+import { AFFILIATE_NOTICE, AFFILIATE_REL, bookingLink, type TripInfo } from "@/lib/affiliate";
 import { bookingTypeOf, dueLabel } from "@/lib/bookings";
 import { useChecklist } from "@/lib/checklistQueries";
 import { daysUntil, tripTiming, todayIso } from "@/lib/format";
@@ -219,7 +220,11 @@ function BookingsTimeline({ today, onOpen }: { today: string; onOpen: (t: Drawer
   }
 
   const groups = buckets(bookings, today);
+  // 제휴 링크(숙소·입장권)에 채울 여행 정보
+  const info: TripInfo = { city: trip.city, startDate: trip.startDate, endDate: trip.endDate, people: trip.members.length };
+  const hasLink = bookings.some((b) => b.status !== "booked" && bookingLink(b.type, b.title, info));
   return (
+    <>
     <ol className="pb-4">
       {groups.map((g, gi) => (
         <li key={g.key} className="flex gap-3">
@@ -243,13 +248,22 @@ function BookingsTimeline({ today, onOpen }: { today: string; onOpen: (t: Drawer
             </h2>
             <div className="mt-2 flex flex-col gap-2">
               {g.items.map((b) => (
-                <BookingCard key={b.id} booking={b} today={today} onToggle={() => toggle(b)} onOpen={() => onOpen({ mode: "edit", booking: b })} />
+                <BookingCard
+                  key={b.id}
+                  booking={b}
+                  today={today}
+                  link={b.status === "booked" ? null : bookingLink(b.type, b.title, info)}
+                  onToggle={() => toggle(b)}
+                  onOpen={() => onOpen({ mode: "edit", booking: b })}
+                />
               ))}
             </div>
           </section>
         </li>
       ))}
     </ol>
+    {hasLink ? <p className="pb-4 text-center text-[11px] text-muted-foreground">{AFFILIATE_NOTICE}</p> : null}
+    </>
   );
 }
 
@@ -262,11 +276,14 @@ function shortDate(iso: string) {
 function BookingCard({
   booking,
   today,
+  link,
   onToggle,
   onOpen,
 }: {
   booking: Booking;
   today: string;
+  /** 아직 안 한 숙소·티켓: 여행 정보를 채운 제휴 검색 링크 */
+  link?: { href: string; label: string } | null;
   onToggle: () => void;
   onOpen: () => void;
 }) {
@@ -283,10 +300,11 @@ function BookingCard({
   return (
     <article
       className={cn(
-        "flex items-center gap-3 rounded-2xl p-3",
+        "rounded-2xl p-3",
         isDone ? "bg-muted opacity-60" : late ? "border border-point/50 bg-point-soft/40" : "border border-border bg-card",
       )}
     >
+      <div className="flex items-center gap-3">
       {/* 카드를 누르면 고치기 서랍, 오른쪽 체크를 누르면 완료·되돌리기 */}
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary" aria-label={label}>
@@ -323,6 +341,17 @@ function BookingCard({
       >
         {isDone ? <CheckIcon className="size-4" strokeWidth={3} /> : null}
       </button>
+      </div>
+      {link ? (
+        <a
+          href={link.href}
+          target="_blank"
+          rel={AFFILIATE_REL}
+          className="mt-2.5 ml-12 inline-flex items-center gap-1 rounded-full bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary"
+        >
+          {link.label} <ExternalLinkIcon className="size-3" />
+        </a>
+      ) : null}
     </article>
   );
 }
