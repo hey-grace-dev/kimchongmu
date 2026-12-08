@@ -13,6 +13,7 @@ import {
   PlusIcon,
   RotateCcwIcon,
   SearchIcon,
+  SmileIcon,
   Trash2Icon,
   XCircleIcon,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import { PhotoViewer, type PhotoTarget } from "@/components/PhotoViewer";
 import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
 import { CandidatePages } from "./CandidatePages";
 import { Recommendations } from "./Recommendations";
+import { PlaceEmojiDrawer } from "./PlaceEmojiDrawer";
 
 /** 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
 /** 후보 올리기 서랍은 처음 열 때 불러온다 (서랍·검색 코드가 커서 첫 화면을 늦추지 않게) */
@@ -63,6 +65,8 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   // 밀어서 버튼이 보이는 카드는 한 번에 하나만 / 사진 크게 보기
   const [openId, setOpenId] = useState<number | null>(null);
   const [photo, setPhoto] = useState<PhotoTarget | null>(null);
+  // 이모지 바꾸기 서랍을 연 후보
+  const [emojiFor, setEmojiFor] = useState<Place | null>(null);
   const vote = useVote(tripId);
   const status = useChangePlaceStatus(tripId);
   const del = useDeletePlace(tripId);
@@ -134,6 +138,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
         onVote={() => toggleVote(place)}
         onStatus={(action) => changeStatus(place, action)}
         onDelete={() => remove(place)}
+        onEmoji={() => setEmojiFor(place)}
         onOpenPhoto={() => setPhoto({ googlePlaceId: place.googlePlaceId, name: place.name, address: place.address })}
       />
     );
@@ -258,6 +263,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
 
       {geoEnabled && places ? <Recommendations tripId={tripId} places={places} /> : null}
       <PhotoViewer target={photo} onClose={() => setPhoto(null)} />
+      <PlaceEmojiDrawer tripId={tripId} place={emojiFor} onClose={() => setEmojiFor(null)} />
       {drawerLoaded ? <AddPlaceDrawer tripId={tripId} bias={center} open={adding} onOpenChange={setAdding} /> : null}
     </section>
   );
@@ -270,14 +276,17 @@ type CardProps = {
   onVote: () => void;
   onStatus: (action: "confirm" | "drop" | "reopen") => void;
   onDelete: () => void;
+  /** 사진 대신 보여줄 이모지 바꾸기 (올린 사람·총무) */
+  onEmoji: () => void;
   /** 카드(버튼·링크 밖)를 누르면 사진 크게 보기 */
   onOpenPhoto: () => void;
 };
 
-function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onOpenPhoto }: CardProps) {
+function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onEmoji, onOpenPhoto }: CardProps) {
   const { icon: CategoryIcon, label } = categoryOf(place.category);
-  const canDelete = place.status === "candidate" && (isOrganizer || place.addedByMe);
-  const showMenu = isOrganizer || canDelete;
+  const canEdit = isOrganizer || place.addedByMe;
+  const canDelete = place.status === "candidate" && canEdit;
+  const showMenu = canEdit;
 
   return (
     <article
@@ -293,7 +302,7 @@ function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onOp
       )}
     >
       <button type="button" onClick={onOpenPhoto} aria-label={`${place.name} 사진 크게 보기`} className="shrink-0 rounded-md">
-        <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-16" />
+        <PlacePhoto googlePlaceId={place.googlePlaceId} place={place} className="size-16" />
       </button>
 
       <div className="min-w-0 flex-1">
@@ -370,9 +379,12 @@ function PlaceCard({ place, isOrganizer, isTop, onVote, onStatus, onDelete, onOp
                   <RotateCcwIcon /> 다시 후보로
                 </DropdownMenuItem>
               ) : null}
+              <DropdownMenuItem onClick={onEmoji}>
+                <SmileIcon /> 이모지 바꾸기
+              </DropdownMenuItem>
               {canDelete ? (
                 <>
-                  {isOrganizer ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={onDelete}>
                     <Trash2Icon /> 지우기
                   </DropdownMenuItem>

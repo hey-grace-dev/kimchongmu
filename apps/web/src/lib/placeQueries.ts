@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addPlace,
+  changePlaceEmoji,
   changePlaceStatus,
   deletePlace,
   fetchPlaces,
@@ -98,6 +99,26 @@ export function useAddPlace(tripId: number) {
     mutationFn: (input: AddPlaceInput) => addPlace(tripId, input),
     // 이벤트로 먼저 다시 불러와 이미 들어 있을 수도 있으니, 없을 때만 붙인다
     onSuccess: (place) => setPlaces((list) => (list.some((p) => p.id === place.id) ? list : [...list, place])),
+    onSettled,
+  });
+}
+
+/** 사진 대신 보여줄 이모지 바꾸기. 누르자마자 바뀌어 보이게 먼저 캐시를 고친다(낙관적 업데이트) */
+export function useChangePlaceEmoji(tripId: number) {
+  const { qc, key, replace, onSettled } = usePlaceMutationBase(tripId);
+  return useMutation({
+    mutationKey: key,
+    mutationFn: ({ place, emoji }: { place: Place; emoji: string | null }) => changePlaceEmoji(place.id, emoji),
+    onMutate: async ({ place, emoji }) => {
+      await qc.cancelQueries({ queryKey: key });
+      replace({ ...place, emoji });
+    },
+    onSuccess: (updated) => {
+      replace(updated);
+      // 일정 카드도 이모지를 보여준다
+      void qc.invalidateQueries({ queryKey: itineraryKey(tripId) });
+    },
+    onError: (_e, { place }) => replace(place),
     onSettled,
   });
 }

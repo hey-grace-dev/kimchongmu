@@ -30,7 +30,20 @@ data class AddPlaceCommand(
     val lat: Double? = null,
     val lng: Double? = null,
     val googlePlaceId: String? = null,
+    val emoji: String? = null,
 )
+
+/**
+ * 이모지 검사: 앞뒤 공백을 지우고, 비었으면 null.
+ * 글자·숫자(영문, 한글 등)가 섞이면 이모지가 아니므로 받지 않는다. 가족·국기처럼 여러 글자로 된 이모지도 있어서 길이는 32까지.
+ */
+fun normalizeEmoji(raw: String?): String? {
+    val emoji = raw?.trim()?.ifBlank { null } ?: return null
+    if (emoji.length > 32 || emoji.codePoints().anyMatch { Character.isLetterOrDigit(it) || Character.isWhitespace(it) }) {
+        throw BadRequestException("이모지 하나만 골라 주세요")
+    }
+    return emoji
+}
 
 /**
  * 후보·투표 규칙
@@ -71,6 +84,7 @@ class PlaceService(
             lat = cmd.lat?.takeIf { it in -90.0..90.0 },
             lng = cmd.lng?.takeIf { it in -180.0..180.0 },
             googlePlaceId = cmd.googlePlaceId?.trim()?.ifBlank { null }?.take(300),
+            emoji = normalizeEmoji(cmd.emoji),
         )
         events.publishEvent(TripEvent.place(TripEvent.PLACE_CREATED, tripId, id))
         return row(tripId, id)
@@ -99,6 +113,17 @@ class PlaceService(
                 events.publishEvent(TripEvent.itinerary(TripEvent.ITINERARY_DELETED, place.tripId, it))
             }
         }
+        return row(place.tripId, placeId)
+    }
+
+    /** 이모지 바꾸기: 올린 사람이나 총무만. null이면 지운다(분류 기본값으로) */
+    @Transactional
+    fun changeEmoji(placeId: Long, userId: Long, emoji: String?): PlaceRow {
+        val place = findForMember(placeId, userId)
+        if (place.addedBy != userId && !trips.isOrganizer(place.tripId, userId)) throw ForbiddenException("올린 사람이나 총무만 바꿀 수 있어요")
+        places.updateEmoji(placeId, normalizeEmoji(emoji))
+        // 일정 화면도 장소 이모지를 보여준다. 웹은 place.updated를 받으면 일정도 새로 받는다
+        events.publishEvent(TripEvent.place(TripEvent.PLACE_UPDATED, place.tripId, placeId))
         return row(place.tripId, placeId)
     }
 

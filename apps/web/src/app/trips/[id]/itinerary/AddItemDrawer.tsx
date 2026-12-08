@@ -106,7 +106,7 @@ export function AddItemDrawer({
                           onClick={() => addPlace(place, target.day)}
                           className="flex w-full items-center gap-3 rounded-lg border border-border p-2 text-left hover:border-primary/40 disabled:opacity-50"
                         >
-                          <PlacePhoto googlePlaceId={place.googlePlaceId} className="size-10" />
+                          <PlacePhoto googlePlaceId={place.googlePlaceId} place={place} className="size-10" />
                           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{place.name}</span>
                           <PlusIcon className="mr-1 size-4 shrink-0 text-primary" />
                         </button>

@@ -123,6 +123,8 @@ export type Place = {
   category: PlaceCategory | null;
   /** 장소 검색으로 올렸을 때의 Google 장소 ID. 있으면 사진을 띄운다 (placePhotoUrl) */
   googlePlaceId: string | null;
+  /** 사진이 없을 때 보여줄 이모지 (올린 사람이 고름). null이면 분류 기본 이모지 */
+  emoji: string | null;
   status: PlaceStatus;
   addedBy: Voter;
   addedByMe: boolean;
@@ -141,6 +143,7 @@ export type AddPlaceInput = {
   lat?: number;
   lng?: number;
   googlePlaceId?: string;
+  emoji?: string;
 };
 
 /** 장소 검색(Google Places를 우리 API가 대신 부름) */
@@ -199,6 +202,10 @@ export const setVote = (placeId: number, on: boolean) =>
 export const changePlaceStatus = (placeId: number, action: "confirm" | "drop" | "reopen") =>
   apiFetch<Place>(`/api/places/${placeId}/${action}`, { method: "POST" });
 
+/** 사진 대신 보여줄 이모지 바꾸기 (올린 사람·총무). null이면 분류 기본값으로 */
+export const changePlaceEmoji = (placeId: number, emoji: string | null) =>
+  apiFetch<Place>(`/api/places/${placeId}/emoji`, { method: "PUT", body: JSON.stringify({ emoji }) });
+
 /** 지우기는 응답 본문이 없어서(204) apiFetch 대신 직접 부른다 */
 export async function deletePlace(placeId: number): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/api/places/${placeId}`, { method: "DELETE", credentials: "include" });
@@ -217,7 +224,7 @@ export const updateTripDestination = (
 
 export type ItineraryPlace = Pick<
   Place,
-  "id" | "name" | "address" | "localAddress" | "mapUrl" | "category" | "lat" | "lng" | "googlePlaceId"
+  "id" | "name" | "address" | "localAddress" | "mapUrl" | "category" | "lat" | "lng" | "googlePlaceId" | "emoji"
 >;
 
 /** Google 장소 사진 주소. 우리 API가 사진 주소로 보내 준다(없으면 404 → 기본 이미지). 같은 출처라 로그인 쿠키가 함께 간다 */

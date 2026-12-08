@@ -32,7 +32,12 @@ data class AddPlaceRequest(
     /** 장소 검색으로 골랐을 때의 Google 장소 ID (사진을 보여줄 때 쓴다) */
     @field:Size(max = 300)
     val googlePlaceId: String? = null,
+    /** 사진이 없을 때 보여줄 이모지 */
+    @field:Size(max = 32)
+    val emoji: String? = null,
 )
+
+data class EmojiRequest(@field:Size(max = 32) val emoji: String? = null)
 
 data class VoterResponse(val id: Long, val nickname: String, val avatarUrl: String?)
 
@@ -47,6 +52,8 @@ data class PlaceResponse(
     val category: String?,
     /** 있으면 화면이 /api/geo/photo/{googlePlaceId}로 사진을 띄운다. 없으면 기본 이미지 */
     val googlePlaceId: String?,
+    /** 사진이 없을 때 보여줄 이모지. null이면 화면이 분류별 기본 이모지를 쓴다 */
+    val emoji: String?,
     val status: String,
     val addedBy: VoterResponse,
     /** 내가 올린 후보인지. 화면에서 삭제 메뉴를 보여줄지 정할 때 쓴다 (실제 권한 검사는 서버가 다시 한다) */
@@ -62,6 +69,7 @@ data class PlaceResponse(
  * - GET/POST /api/trips/{id}/places      후보 목록·등록
  * - PUT/DELETE /api/places/{id}/vote     투표·취소 (같은 요청을 여러 번 보내도 결과가 같다)
  * - POST /api/places/{id}/confirm|drop|reopen  총무: 확정·제외·후보로 되돌리기
+ * - PUT /api/places/{id}/emoji           올린 사람·총무: 사진 대신 보여줄 이모지 바꾸기
  * - DELETE /api/places/{id}              올린 사람·총무: 후보 삭제
  */
 @RestController
@@ -74,7 +82,7 @@ class PlaceController(private val service: PlaceService) {
     @PostMapping("/api/trips/{tripId}/places")
     @ResponseStatus(HttpStatus.CREATED)
     fun add(user: AuthUser, @PathVariable tripId: Long, @Valid @RequestBody req: AddPlaceRequest): PlaceResponse =
-        service.add(tripId, user.id, AddPlaceCommand(req.name, req.address, req.mapUrl, req.category, req.localAddress, req.lat, req.lng, req.googlePlaceId)).toResponse(user.id)
+        service.add(tripId, user.id, AddPlaceCommand(req.name, req.address, req.mapUrl, req.category, req.localAddress, req.lat, req.lng, req.googlePlaceId, req.emoji)).toResponse(user.id)
 
     @PutMapping("/api/places/{id}/vote")
     fun vote(user: AuthUser, @PathVariable id: Long): PlaceResponse = service.vote(id, user.id, on = true).toResponse(user.id)
@@ -91,6 +99,11 @@ class PlaceController(private val service: PlaceService) {
     @PostMapping("/api/places/{id}/reopen")
     fun reopen(user: AuthUser, @PathVariable id: Long) = service.changeStatus(id, user.id, STATUS_CANDIDATE).toResponse(user.id)
 
+    /** 이모지 바꾸기 (올린 사람·총무). emoji를 비우면 분류 기본값으로 돌아간다 */
+    @PutMapping("/api/places/{id}/emoji")
+    fun emoji(user: AuthUser, @PathVariable id: Long, @Valid @RequestBody req: EmojiRequest) =
+        service.changeEmoji(id, user.id, req.emoji).toResponse(user.id)
+
     @DeleteMapping("/api/places/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(user: AuthUser, @PathVariable id: Long) = service.delete(id, user.id)
@@ -106,6 +119,7 @@ private fun PlaceRow.toResponse(me: Long) = PlaceResponse(
     mapUrl = place.mapUrl,
     category = place.category,
     googlePlaceId = place.googlePlaceId,
+    emoji = place.emoji,
     status = place.status,
     addedBy = VoterResponse(place.addedBy, addedByNickname, null),
     addedByMe = place.addedBy == me,

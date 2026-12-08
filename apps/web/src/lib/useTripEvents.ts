@@ -14,7 +14,7 @@ import { tripKey } from "@/lib/tripQueries";
 /** 서버 realtime/TripEvent 와 같은 이름 → 다시 불러올 목록들 (지출이 바뀌면 정산 결과도 바뀌므로 둘 다) */
 const EVENTS: Record<string, ((tripId: number) => readonly unknown[])[]> = {
   "place.created": [placesKey],
-  "place.updated": [placesKey],
+  "place.updated": [placesKey, itineraryKey], // 이모지를 바꾸면 일정 카드도 바뀐다
   "place.deleted": [placesKey],
   "itinerary.created": [itineraryKey],
   "itinerary.updated": [itineraryKey],
