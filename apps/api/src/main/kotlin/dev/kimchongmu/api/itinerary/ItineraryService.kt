@@ -144,6 +144,23 @@ class ItineraryService(
         return items.findById(itemId)!!
     }
 
+    /**
+     * 직접 적은 일정에 지도 위치를 붙이거나(지도에서 주소·장소 찾기) 뗀다(null).
+     * 장소 일정은 장소의 위치를 쓰므로 400.
+     */
+    @Transactional
+    fun updateLocation(itemId: Long, userId: Long, version: Int, location: ItineraryLocation?): ItineraryItem {
+        val item = findForMember(itemId, userId)
+        if (item.place != null) throw BadRequestException("장소 일정은 장소의 위치를 써요")
+        val clean = location?.let {
+            if (it.lat !in -90.0..90.0 || it.lng !in -180.0..180.0) throw BadRequestException("위치가 올바르지 않아요")
+            ItineraryLocation(it.lat, it.lng, it.address?.trim()?.ifBlank { null }?.take(500))
+        }
+        if (items.updateLocation(itemId, clean, version) == 0) throw ConflictException("다른 사람이 일정을 바꿨어요")
+        events.publishEvent(TripEvent.itinerary(TripEvent.ITINERARY_UPDATED, item.tripId, itemId))
+        return items.findById(itemId)!!
+    }
+
     /** 일정에서 빼기. 장소 자체는 그대로 확정 상태로 남는다. */
     @Transactional
     fun delete(itemId: Long, userId: Long) {

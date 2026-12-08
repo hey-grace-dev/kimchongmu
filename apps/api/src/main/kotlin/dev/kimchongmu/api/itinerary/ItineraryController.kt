@@ -55,6 +55,17 @@ data class ItineraryDetailsRequest(
     val title: String? = null,
 )
 
+/** 직접 적은 일정의 위치. 둘 다 null이면 위치 지우기 */
+data class ItineraryLocationRequest(
+    val version: Int,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    @field:Size(max = 500)
+    val address: String? = null,
+)
+
+data class ItineraryLocationResponse(val lat: Double, val lng: Double, val address: String?)
+
 data class ItineraryPlaceResponse(
     val id: Long,
     val name: String,
@@ -79,6 +90,8 @@ data class ItineraryItemResponse(
     val title: String?,
     val version: Int,
     val place: ItineraryPlaceResponse?,
+    /** 직접 적은 일정에 붙인 지도 위치. 장소 일정이면 null (place의 좌표를 쓴다) */
+    val location: ItineraryLocationResponse?,
 )
 
 /**
@@ -86,6 +99,7 @@ data class ItineraryItemResponse(
  * - GET/POST /api/trips/{id}/itinerary        일정 전체(날짜·순서대로)·추가(그날 맨 뒤)
  * - PUT /api/itinerary/{id}/position           옮기기 {version, dayDate, afterItemId} → 일정 전체
  * - PUT /api/itinerary/{id}                    시간·메모·제목 {version, …}
+ * - PUT /api/itinerary/{id}/location           직접 적은 일정의 지도 위치 {version, lat, lng, address} (lat·lng 없으면 지움)
  * - DELETE /api/itinerary/{id}                 일정에서 빼기
  * version이 맞지 않으면 409 (그사이 다른 사람이 바꿈)
  */
@@ -118,6 +132,12 @@ class ItineraryController(private val service: ItineraryService) {
             ItineraryDetailsCommand(req.version, req.startTime?.ifBlank { null }?.let(LocalTime::parse), req.memo, req.title),
         ).toResponse()
 
+    @PutMapping("/api/itinerary/{id}/location")
+    fun updateLocation(user: AuthUser, @PathVariable id: Long, @Valid @RequestBody req: ItineraryLocationRequest): ItineraryItemResponse {
+        val location = if (req.lat != null && req.lng != null) ItineraryLocation(req.lat, req.lng, req.address) else null
+        return service.updateLocation(id, user.id, req.version, location).toResponse()
+    }
+
     @DeleteMapping("/api/itinerary/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(user: AuthUser, @PathVariable id: Long) = service.delete(id, user.id)
@@ -134,4 +154,5 @@ private fun ItineraryItem.toResponse() = ItineraryItemResponse(
     title = title,
     version = version,
     place = place?.let { ItineraryPlaceResponse(it.id, it.name, it.address, it.localAddress, it.mapUrl, it.category, it.lat, it.lng, it.googlePlaceId, it.emoji) },
+    location = location?.let { ItineraryLocationResponse(it.lat, it.lng, it.address) },
 )

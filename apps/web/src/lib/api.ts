@@ -263,9 +263,21 @@ export type ItineraryItem = {
   /** 낙관적 잠금용. 고칠 때 이 값을 같이 보내고, 그사이 누가 바꿨으면 409 */
   version: number;
   place: ItineraryPlace | null;
+  /** 직접 적은 일정에 붙인 지도 위치 (지도에서 주소 찾기). 장소 일정이면 null이고 place의 좌표를 쓴다 */
+  location: { lat: number; lng: number; address: string | null } | null;
 };
 
 export const itemName = (item: ItineraryItem) => item.place?.name ?? item.title ?? "";
+
+/** 일정의 지도 위치: 장소 일정이면 장소 좌표, 직접 적은 일정이면 붙인 위치. 없으면 null */
+export function itemPoint(item: ItineraryItem): { lat: number; lng: number } | null {
+  if (item.place?.lat != null && item.place.lng != null) return { lat: item.place.lat, lng: item.place.lng };
+  if (item.location) return { lat: item.location.lat, lng: item.location.lng };
+  return null;
+}
+
+/** 일정의 주소 (장소 주소 또는 붙인 위치의 주소) */
+export const itemAddress = (item: ItineraryItem) => item.place?.address ?? item.location?.address ?? null;
 
 /** 일정 순서: 같은 날 안에서 sortOrder, 같으면 먼저 만든 것 */
 export const byItineraryOrder = (a: ItineraryItem, b: ItineraryItem) => a.sortOrder - b.sortOrder || a.id - b.id;
@@ -298,6 +310,17 @@ export const updateItineraryItem = (
   itemId: number,
   input: { version: number; startTime: string | null; memo: string | null; title: string | null },
 ) => apiFetch<ItineraryItem>(`/api/itinerary/${itemId}`, { method: "PUT", body: JSON.stringify(input) });
+
+/** 직접 적은 일정의 지도 위치 붙이기·떼기(null) */
+export const updateItineraryLocation = (
+  itemId: number,
+  version: number,
+  location: { lat: number; lng: number; address: string | null } | null,
+) =>
+  apiFetch<ItineraryItem>(`/api/itinerary/${itemId}/location`, {
+    method: "PUT",
+    body: JSON.stringify({ version, ...(location ?? {}) }),
+  });
 
 export async function deleteItineraryItem(itemId: number): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/api/itinerary/${itemId}`, { method: "DELETE", credentials: "include" });

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { NavigationIcon, Share2Icon, ShuffleIcon, XIcon } from "lucide-react";
+import { NavigationIcon, RouteIcon, Share2Icon, ShuffleIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { ItineraryItem } from "@/lib/api";
 import { googleDirectionsUrl } from "@/lib/googleMaps";
@@ -200,16 +200,16 @@ export function RouteActions({ tripId, day, stops, items }: { tripId: number; da
   const directions = googleDirectionsUrl(stops);
   const nextUp = stops.length > 0 ? googleDirectionsUrl([stops[0]], { fromHere: true }) : null;
 
-  // 더 짧은 순서: 그날 모든 일정에 위치가 있을 때만 (위치 없는 일정이 끼면 어디에 둘지 알 수 없다)
+  // 최소 거리 재배치: 처음·끝은 그대로, 사이만. 그날 모든 일정에 위치가 있어야 한다 (위치 없는 일정은 어디에 둘지 알 수 없다)
   const dayCount = items.filter((i) => i.dayDate === day).length;
+  const missing = dayCount - stops.length;
   const suggestion = useMemo(() => {
-    if (stops.length < 3 || stops.length !== dayCount) return null;
+    if (stops.length < 4 || missing > 0) return null;
     const better = shorterOrder(stops);
-    const saved = pathLength(stops) - pathLength(better);
-    // 너무 작은 차이(300m 미만 또는 15% 미만)는 굳이 권하지 않는다
-    if (saved < 300 || saved / pathLength(stops) < 0.15) return null;
-    return { order: better, saved };
-  }, [stops, dayCount]);
+    return { order: better, saved: Math.max(0, pathLength(stops) - pathLength(better)) };
+  }, [stops, missing]);
+  // 10m도 안 줄면 이미 가장 짧은 순서
+  const alreadyShortest = suggestion !== null && suggestion.saved < 10;
 
   async function applyOrder(order: Stop[]) {
     setReordering(true);
@@ -221,7 +221,7 @@ export function RouteActions({ tripId, day, stops, items }: { tripId: number; da
         if (!item) throw new Error("일정이 바뀌었어요");
         current = await move.moveAsync({ item, dayDate: day, afterItemId: order[i - 1].item.id });
       }
-      toast.success(`더 짧은 순서로 바꿨어요 (${formatDistance(suggestion?.saved ?? 0)} 줄었어요)`);
+      toast.success(`최소 거리로 바꿨어요 (${formatDistance(suggestion?.saved ?? 0)} 줄었어요)`);
     } catch (e) {
       toast.error(conflictMessage(e, "순서를 바꾸지 못했어요"));
     } finally {
@@ -233,14 +233,31 @@ export function RouteActions({ tripId, day, stops, items }: { tripId: number; da
 
   return (
     <div className="mt-4 flex flex-col gap-2">
-      {suggestion ? (
-        <section className="rounded-lg border border-primary/40 bg-accent/30 p-3" aria-label="더 짧은 순서 제안">
-          <p className="text-sm font-semibold">이 순서로 가면 {formatDistance(suggestion.saved)} 덜 걸어요</p>
-          <p className="mt-1 text-xs text-muted-foreground">{suggestion.order.map((s) => s.name).join(" → ")}</p>
-          {hasTimes ? <p className="mt-1 text-xs text-muted-foreground">적어 둔 시간은 그대로라, 바꾼 뒤 시간을 한 번 확인해 주세요.</p> : null}
-          <Button size="sm" variant="outline" className="mt-2 w-full" onClick={() => void applyOrder(suggestion.order)} disabled={reordering}>
-            {reordering ? <Spinner /> : <ShuffleIcon />} 이 순서로 바꾸기
-          </Button>
+      {/* 최소 거리 재배치 (일정이 4곳 이상일 때. 처음·끝은 그대로) */}
+      {dayCount >= 4 ? (
+        <section className="rounded-2xl border border-border bg-card p-4" aria-label="최소 거리 재배치">
+          <p className="flex items-center gap-1.5 text-sm font-bold">
+            <RouteIcon className="size-4 text-primary" /> 최소 거리로 재배치
+          </p>
+          {missing > 0 ? (
+            <p className="mt-1 text-xs text-muted-foreground break-keep">
+              위치가 없는 일정이 {missing}개 있어요. 일정을 눌러 지도에서 주소를 찾으면 재배치할 수 있어요.
+            </p>
+          ) : suggestion && !alreadyShortest ? (
+            <>
+              <p className="mt-1 text-xs text-muted-foreground break-keep">
+                처음({suggestion.order[0].name})과 끝({suggestion.order.at(-1)!.name})은 그대로 두고, 사이를 가장 짧게 바꿔요.
+              </p>
+              <p className="mt-2 text-sm font-semibold text-point-strong">{formatDistance(suggestion.saved)} 줄어요</p>
+              <p className="mt-0.5 text-xs text-muted-foreground break-keep">{suggestion.order.map((s) => s.name).join(" → ")}</p>
+              {hasTimes ? <p className="mt-1 text-xs text-muted-foreground">적어 둔 시간은 그대로라, 바꾼 뒤 시간을 한 번 확인해 주세요.</p> : null}
+              <Button size="sm" className="mt-3 w-full" onClick={() => void applyOrder(suggestion.order)} disabled={reordering}>
+                {reordering ? <Spinner /> : <ShuffleIcon />} 이 순서로 바꾸기
+              </Button>
+            </>
+          ) : (
+            <p className="mt-1 text-xs text-muted-foreground">지금이 처음·끝을 그대로 둔 가장 짧은 순서예요.</p>
+          )}
         </section>
       ) : null}
       {directions ? (

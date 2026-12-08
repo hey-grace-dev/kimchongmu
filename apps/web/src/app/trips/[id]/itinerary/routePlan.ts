@@ -1,4 +1,4 @@
-import { itemName, itemsOfDay, type ItineraryItem } from "@/lib/api";
+import { itemName, itemPoint, itemsOfDay, type ItineraryItem } from "@/lib/api";
 import { distanceMeters, type LatLng } from "@/components/map/useMapLibre";
 
 /** 일정 지도의 계산 부분 (화면과 따로): 지도에 찍을 장소, 날짜별 색, 더 짧은 순서 */
@@ -18,11 +18,10 @@ export type Route = { color: string; stops: Stop[]; label: string };
 /** 그날 일정 중 지도에 찍을 수 있는 것(좌표가 있는 장소)만, 순서대로 */
 export function stopsOf(items: ItineraryItem[], day: string): { stops: Stop[]; missing: number } {
   const dayItems = itemsOfDay(items, day);
-  const stops = dayItems.flatMap((item, i) =>
-    item.place?.lat != null && item.place?.lng != null
-      ? [{ item, name: itemName(item), lat: item.place.lat, lng: item.place.lng, n: i + 1 }]
-      : [],
-  );
+  const stops = dayItems.flatMap((item, i) => {
+    const point = itemPoint(item);
+    return point ? [{ item, name: itemName(item), ...point, n: i + 1 }] : [];
+  });
   return { stops, missing: dayItems.length - stops.length };
 }
 
@@ -30,27 +29,52 @@ export function stopsOf(items: ItineraryItem[], day: string): { stops: Stop[]; m
 export const pathLength = (path: LatLng[]) => path.slice(1).reduce((sum, p, i) => sum + distanceMeters(path[i], p), 0);
 
 /**
- * 더 짧은 순서 찾기. 첫 장소(보통 숙소·첫 일정)는 그대로 두고 나머지 순서만 바꾼다.
- * 1) 가장 가까운 곳부터 차례로 고르고(nearest neighbor) 2) 구간 두 개를 맞바꿔 줄어들면 바꾸기를 반복한다(2-opt).
- * 하루 일정은 많아야 십여 곳이라 이 정도로 충분히 좋은 답이 바로 나온다.
+ * 최소 거리 순서 찾기. 처음(보통 숙소·첫 일정)과 끝(마지막 일정)은 그대로 두고 사이 순서만 바꾼다.
+ * - 사이가 7곳 이하면 모든 순서를 다 따져 정확히 가장 짧은 것을 고른다 (7! = 5040가지라 금방이다)
+ * - 더 많으면 가장 가까운 곳부터 고르고(nearest neighbor) 구간 뒤집기(2-opt)로 다듬는다
  */
 export function shorterOrder<T extends LatLng>(stops: T[]): T[] {
-  if (stops.length < 3) return stops;
-  const rest = stops.slice(1);
-  const path = [stops[0]];
+  if (stops.length < 4) return stops;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const middle = stops.slice(1, -1);
+  const total = (mid: T[]) => pathLength([first, ...mid, last]);
+
+  if (middle.length <= 7) {
+    let best = middle;
+    let bestLength = total(middle);
+    const permute = (rest: T[], picked: T[]) => {
+      if (rest.length === 0) {
+        const length = total(picked);
+        if (length + 0.5 < bestLength) {
+          best = picked;
+          bestLength = length;
+        }
+        return;
+      }
+      rest.forEach((p, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...picked, p]));
+    };
+    permute(middle, []);
+    return [first, ...best, last];
+  }
+
+  const rest = [...middle];
+  const path = [first];
   while (rest.length > 0) {
-    const last = path[path.length - 1];
+    const tail = path[path.length - 1];
     let best = 0;
     rest.forEach((p, i) => {
-      if (distanceMeters(last, p) < distanceMeters(last, rest[best])) best = i;
+      if (distanceMeters(tail, p) < distanceMeters(tail, rest[best])) best = i;
     });
     path.push(rest.splice(best, 1)[0]);
   }
+  path.push(last);
   let improved = true;
   while (improved) {
     improved = false;
-    for (let i = 1; i < path.length - 1; i++) {
-      for (let j = i + 1; j < path.length; j++) {
+    // 처음(0)과 끝(length-1)은 건드리지 않는다
+    for (let i = 1; i < path.length - 2; i++) {
+      for (let j = i + 1; j < path.length - 1; j++) {
         const candidate = [...path.slice(0, i), ...path.slice(i, j + 1).reverse(), ...path.slice(j + 1)];
         if (pathLength(candidate) + 1 < pathLength(path)) {
           path.splice(0, path.length, ...candidate);

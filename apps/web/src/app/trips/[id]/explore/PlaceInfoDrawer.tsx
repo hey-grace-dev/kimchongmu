@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlusIcon, ExternalLinkIcon, PlusIcon } from "lucide-react";
+import { CalendarPlusIcon, ExternalLinkIcon, MapPinIcon, PlusIcon } from "lucide-react";
 import type { Place } from "@/lib/api";
 import { googlePlaceUrl } from "@/lib/googleMaps";
 import { categoryOf } from "@/lib/places";
@@ -19,8 +19,8 @@ type Props = {
   existing: Place | undefined;
   /** 그 장소가 이미 일정에 있는지 */
   scheduled: boolean;
-  /** 일정 모드면 "이날 일정에 넣기", 아니면 "후보로 올리기" */
-  dayMode: boolean;
+  /** day: "이날 일정에 넣기", locate: 직접 적은 일정의 위치로 정하기, candidate: "후보로 올리기" */
+  mode: "candidate" | "day" | "locate";
   adding: boolean;
   onAdd: () => void;
 };
@@ -29,7 +29,7 @@ type Props = {
  * 지도에서 고른 곳의 정보 서랍: 사진, 분류·상태, 주소, 구글 지도, 후보·일정에 넣기.
  * 핀·목록·지도 이름을 누르면 아래에서 올라온다.
  */
-export function PlaceInfoDrawer({ place, open, onClose, existing, scheduled, dayMode, adding, onAdd }: Props) {
+export function PlaceInfoDrawer({ place, open, onClose, existing, scheduled, mode, adding, onAdd }: Props) {
   const googleUrl = place ? (place.mapUrl ?? googlePlaceUrl({ lat: place.lat, lng: place.lng, googlePlaceId: place.placeId })) : null;
   const status = existing ? (existing.status === "confirmed" ? (scheduled ? "확정 · 일정에 있음" : "확정") : "투표 중") : null;
 
@@ -37,7 +37,7 @@ export function PlaceInfoDrawer({ place, open, onClose, existing, scheduled, day
     <Drawer open={open} onOpenChange={(next) => !next && onClose()}>
       <DrawerContent>
         {place ? (
-          <div className="mx-auto w-full max-w-md px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]" aria-label="고른 장소">
+          <div className="mx-auto w-full max-w-md min-w-0 px-5 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))]" aria-label="고른 장소">
             {place.placeId ? <PlacePhoto googlePlaceId={place.placeId} className="h-40 w-full rounded-lg" /> : null}
             <p className={cn("flex items-center gap-1.5 text-xs text-muted-foreground", place.placeId && "mt-3")}>
               {categoryOf(place.category).label}
@@ -53,7 +53,11 @@ export function PlaceInfoDrawer({ place, open, onClose, existing, scheduled, day
                   구글 지도 <ExternalLinkIcon />
                 </a>
               ) : null}
-              {dayMode ? (
+              {mode === "locate" ? (
+                <Button className="flex-1" onClick={onAdd} disabled={adding}>
+                  {adding ? <Spinner /> : <MapPinIcon />} 이 위치로 정하기
+                </Button>
+              ) : mode === "day" ? (
                 <Button className="flex-1" onClick={onAdd} disabled={adding || scheduled || existing?.status === "candidate"}>
                   {adding ? <Spinner /> : <CalendarPlusIcon />}
                   {scheduled ? "이미 일정에 있어요" : existing?.status === "candidate" ? "투표 중인 후보예요" : "이날 일정에 넣기"}
