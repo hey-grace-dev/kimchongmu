@@ -154,9 +154,10 @@ export function RouteMap({
 
     const several = routes.length > 1;
     const markers = routes.flatMap((r) =>
-      r.stops.map((s, i) => {
-        const text = several ? `${r.label} ${i + 1}. ${s.name}` : `${i + 1}. ${s.name}`;
-        return new lib.Marker({ element: pinElement({ label: String(i + 1), color: r.color, size: 26, ariaLabel: text }) })
+      r.stops.map((s) => {
+        // 목록 카드와 같은 번호 (위치 없는 일정의 번호는 지도에서 건너뛴다)
+        const text = several ? `${r.label} ${s.n}. ${s.name}` : `${s.n}. ${s.name}`;
+        return new lib.Marker({ element: pinElement({ label: String(s.n), color: r.color, size: 26, ariaLabel: text }) })
           .setLngLat([s.lng, s.lat])
           .setPopup(new lib.Popup({ offset: 16, closeButton: false }).setText(text))
           .addTo(map);

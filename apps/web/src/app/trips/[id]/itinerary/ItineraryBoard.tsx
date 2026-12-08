@@ -31,7 +31,6 @@ import { formatDay, shortDate, todayIso, weekdayOf } from "@/lib/format";
 import { conflictMessage, useDeleteItinerary, useMoveItinerary } from "@/lib/itineraryQueries";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { PlacePhoto } from "@/components/PlacePhoto";
 import { distanceMeters, formatDistance, walkMinutes } from "@/components/map/useMapLibre";
 import { dayColor } from "./routePlan";
 import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
@@ -275,9 +274,6 @@ function DayList({
   const { setNodeRef, isOver } = useDroppable({ id: dayId(day), disabled: ids.length > 0 });
   const color = dayColor(index);
   const list = ids.flatMap((id) => byId.get(id) ?? []);
-  // 지도 핀 번호는 위치가 있는 장소에만 붙는다 (routePlan.stopsOf와 같은 규칙)
-  let pin = 0;
-  const pins = list.map((item) => (item.place?.lat != null && item.place?.lng != null ? ++pin : null));
   return (
     <section aria-label={`${index + 1}일차 일정`} className="mt-2">
       <div ref={setNodeRef} className={cn("rounded-lg transition-colors", isOver && ids.length === 0 && "bg-accent")}>
@@ -290,7 +286,7 @@ function DayList({
               const meters = here && there ? distanceMeters(here, there) : null;
               const walk = meters !== null ? walkMinutes(meters) : null;
               return (
-                <SortableItem key={item.id} item={item} onOpen={() => onOpen(item.id)} pin={pins[i] !== null ? { n: pins[i]!, color } : undefined}>
+                <SortableItem key={item.id} item={item} onOpen={() => onOpen(item.id)} pin={{ n: i + 1, color }}>
                   {next ? (
                     <p className="ml-[13px] flex items-center gap-1.5 border-l-2 border-dashed border-border py-2 pl-5 text-xs text-muted-foreground">
                       {meters === null ? (
@@ -378,9 +374,9 @@ function DayColumn({
       <div ref={setNodeRef} className={cn("min-w-0 rounded-lg transition-colors", isOver && ids.length === 0 && "bg-accent")}>
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           <ol className={cn("flex flex-col gap-2", ids.length > 0 && "mb-2")}>
-            {ids.map((id) => {
+            {ids.map((id, i) => {
               const item = byId.get(id);
-              return item ? <SortableItem key={id} item={item} onOpen={() => onOpen(id)} /> : null;
+              return item ? <SortableItem key={id} item={item} onOpen={() => onOpen(id)} pin={{ n: i + 1, color: dayColor(index) }} /> : null;
             })}
             {ids.length === 0 ? (
               <li className="sr-only">아직 일정이 없어요</li>
@@ -504,7 +500,6 @@ function ItemCard({
           <GripVerticalIcon className="size-4" />
         </span>
       )}
-      {item.place ? <PlacePhoto googlePlaceId={item.place.googlePlaceId} place={item.place} className="mr-1.5 size-11" /> : null}
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 py-1 text-left">
         <span className="flex items-center gap-2">
           {item.startTime ? (

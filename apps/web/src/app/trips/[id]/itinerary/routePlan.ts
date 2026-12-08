@@ -3,7 +3,8 @@ import { distanceMeters, type LatLng } from "@/components/map/useMapLibre";
 
 /** 일정 지도의 계산 부분 (화면과 따로): 지도에 찍을 장소, 날짜별 색, 더 짧은 순서 */
 
-export type Stop = LatLng & { item: ItineraryItem; name: string };
+/** n: 그날 목록에서 몇 번째인지 (1부터). 위치가 없는 일정도 번호를 차지해서, 지도 번호는 건너뛸 수 있다 */
+export type Stop = LatLng & { item: ItineraryItem; name: string; n: number };
 
 /** 날짜별 색. 1일차는 로고 남색, 2일차는 살구색, 그다음은 서로 잘 구분되는 진한 색. 흰 글씨가 잘 보이게 진하게 고른다 */
 const DAY_COLORS = ["#001850", "#e8582a", "#0f8a7e", "#7c3aed", "#c2410c", "#be185d", "#0369a1", "#4d7c0f"];
@@ -17,8 +18,10 @@ export type Route = { color: string; stops: Stop[]; label: string };
 /** 그날 일정 중 지도에 찍을 수 있는 것(좌표가 있는 장소)만, 순서대로 */
 export function stopsOf(items: ItineraryItem[], day: string): { stops: Stop[]; missing: number } {
   const dayItems = itemsOfDay(items, day);
-  const stops = dayItems.flatMap((item) =>
-    item.place?.lat != null && item.place?.lng != null ? [{ item, name: itemName(item), lat: item.place.lat, lng: item.place.lng }] : [],
+  const stops = dayItems.flatMap((item, i) =>
+    item.place?.lat != null && item.place?.lng != null
+      ? [{ item, name: itemName(item), lat: item.place.lat, lng: item.place.lng, n: i + 1 }]
+      : [],
   );
   return { stops, missing: dayItems.length - stops.length };
 }
