@@ -63,6 +63,10 @@ test("내 여행 - 왼쪽으로 밀어서 삭제", async ({ browser }) => {
   await page.getByRole("button", { name: "지울 여행 삭제" }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText("되돌릴 수 없어요");
+  // 바깥(어두운 배경)을 누르면 닫힌다 → 다시 열어서 삭제
+  await page.mouse.click(10, 10);
+  await expect(confirm).toHaveCount(0);
+  await page.getByRole("button", { name: "지울 여행 삭제" }).click();
   await confirm.getByRole("button", { name: "삭제" }).click();
 
   await expect(page.getByRole("link", { name: /지울 여행/ })).toHaveCount(0);

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { Dialog } from "@base-ui/react/dialog";
 import { ChevronRightIcon, ImagesIcon, LogOutIcon, Trash2Icon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, deleteTrip, fetchMyTrips, leaveTrip, type TripSummary } from "@/lib/api";
@@ -230,27 +230,27 @@ function RemoveTripDialog({ trip, onClose, onDone }: { trip: TripSummary | null;
   });
 
   return (
-    <AlertDialog.Root open={trip !== null} onOpenChange={(open) => !open && onClose()}>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-lg bg-surface p-5 shadow-xl transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-          <AlertDialog.Title className="text-lg font-bold break-keep">
+    <Dialog.Root open={trip !== null} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Popup role="alertdialog" className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-lg bg-surface p-5 shadow-xl transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <Dialog.Title className="text-lg font-bold break-keep">
             {organizer ? `'${trip?.title}' 여행을 삭제할까요?` : `'${trip?.title}'에서 나갈까요?`}
-          </AlertDialog.Title>
-          <AlertDialog.Description className="mt-2 text-sm text-text-muted">
+          </Dialog.Title>
+          <Dialog.Description className="mt-2 text-sm text-text-muted">
             {organizer
               ? "후보·일정·예약·정산 기록이 모든 멤버에게서 사라지고, 되돌릴 수 없어요."
               : "내 여행 목록에서 사라져요. 초대 링크로 다시 들어올 수 있어요."}
-          </AlertDialog.Description>
+          </Dialog.Description>
           <div className="mt-6 grid grid-cols-2 gap-2">
-            <AlertDialog.Close render={<Button variant="outline" />}>취소</AlertDialog.Close>
+            <Dialog.Close render={<Button variant="outline" />}>취소</Dialog.Close>
             <Button className="bg-danger text-white hover:bg-danger/90" disabled={remove.isPending} onClick={() => trip && remove.mutate(trip)}>
               {remove.isPending ? <Spinner /> : null}
               {organizer ? "삭제" : "나가기"}
             </Button>
           </div>
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

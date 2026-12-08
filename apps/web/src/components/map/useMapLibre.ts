@@ -40,6 +40,10 @@ export function useMapLibre(container: RefObject<HTMLDivElement | null>, start: 
       ready.on("load", () => {
         if (disposed) return;
         preferKoreanLabels(ready);
+        // 출처 표시는 접어 둔 "i" 버튼으로 (MapLibre는 처음에 글자를 펼쳐 보여 지도 아래를 가린다. 누르면 펼쳐진다)
+        const collapse = () => ready.getContainer().querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
+        collapse();
+        ready.once("idle", collapse);
         setLoaded({ lib, map: ready });
       });
     });

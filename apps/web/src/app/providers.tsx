@@ -15,6 +15,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
           queries: {
             // 실패하면 한 번만 다시 시도한다 (기본 3번은 화면에 오류가 늦게 뜬다)
             retry: 1,
+            // 받은 지 30초 안의 목록은 그대로 쓴다. 기본값(0)은 탭을 옮기거나 앱으로 돌아올 때마다 같은 목록을 다시 받아 느려진다.
+            // 다른 사람이 바꾼 것은 실시간 이벤트가 바로 다시 받게 한다(invalidate는 이 값과 상관없이 새로 받는다)
+            staleTime: 30_000,
             // 연결이 없어도 일단 요청한다. 기본값("online")은 오프라인이면 요청 자체를 멈추는데,
             // 그러면 서비스 워커가 저장해 둔 데이터를 돌려줄 기회가 없다.
             networkMode: "offlineFirst",

@@ -51,6 +51,8 @@ export function useTripEvents(tripId: number) {
     let source: EventSource | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
+    // 처음 연결은 화면이 막 목록을 받아 온 직후라 다시 받지 않는다 (같은 요청이 두 번씩 나가 느려진다)
+    let firstOpen = true;
 
     // 연결이 (다시) 열리면 놓친 것이 있을 수 있으니 이 여행의 목록을 모두 다시 불러온다
     const refreshAll = () => {
@@ -64,7 +66,9 @@ export function useTripEvents(tripId: number) {
       source = es;
       es.onopen = () => {
         attempt = 0;
-        refreshAll();
+        // 다시 연결(끊김·화면 복귀)일 때만 놓친 것을 다시 받는다
+        if (!firstOpen) refreshAll();
+        firstOpen = false;
       };
       for (const [type, keys] of Object.entries(EVENTS)) {
         es.addEventListener(type, () => keys.forEach((key) => refreshUnlessMutating(qc, key(tripId))));
