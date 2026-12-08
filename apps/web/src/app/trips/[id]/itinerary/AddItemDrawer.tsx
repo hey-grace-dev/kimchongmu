@@ -68,11 +68,11 @@ export function AddItemDrawer({
         <div className="mx-auto flex w-full max-w-md flex-col">
           {target?.kind === "place" ? (
             <>
-              <DrawerHeader>
+              <DrawerHeader className="px-5 pt-5 pb-5">
                 <DrawerTitle>{target.place.name}</DrawerTitle>
                 <DrawerDescription>어느 날에 갈까요? 그날 일정의 맨 뒤에 들어가요.</DrawerDescription>
               </DrawerHeader>
-              <ul className="flex flex-col gap-2 px-4 pb-6">
+              <ul className="flex flex-col gap-2 px-5 pb-6">
                 {days.map((day, index) => (
                   <li key={day}>
                     <Button
@@ -90,14 +90,15 @@ export function AddItemDrawer({
             </>
           ) : target?.kind === "custom" ? (
             <form onSubmit={(e) => addCustom(e, target.day)}>
-              <DrawerHeader>
+              <DrawerHeader className="px-5 pt-5 pb-6">
                 <DrawerTitle>{formatDay(target.day)}에 일정 추가</DrawerTitle>
                 <DrawerDescription>확정한 장소를 고르거나, 지도에서 찾거나, 직접 적어요. 그날 맨 뒤에 들어가요.</DrawerDescription>
               </DrawerHeader>
+              <div className="flex min-w-0 flex-col gap-5 px-5 pb-2">
               {unscheduled.length > 0 ? (
-                <div className="px-4 pb-4">
+                <div>
                   <p className="text-xs font-semibold text-muted-foreground">확정한 장소에서 고르기</p>
-                  <ul className="mt-2 flex max-h-56 flex-col gap-2 overflow-y-auto">
+                  <ul className="mt-2.5 flex max-h-56 flex-col gap-2 overflow-y-auto">
                     {unscheduled.map((place) => (
                       <li key={place.id}>
                         <button
@@ -116,7 +117,7 @@ export function AddItemDrawer({
                 </div>
               ) : null}
               {/* 새 장소는 지도에서 찾아 바로 넣는다 (지도가 화면 가득 펼쳐진 찾기 화면으로) */}
-              <div className="px-4 pb-4">
+              <div>
                 <Link
                   href={`/trips/${tripId}/itinerary/find?day=${target.day}`}
                   onClick={done}
@@ -125,7 +126,7 @@ export function AddItemDrawer({
                   <MapIcon /> 지도에서 장소 찾기
                 </Link>
               </div>
-              <div className="flex flex-col gap-2 px-4">
+              <div className="flex flex-col gap-2.5">
                 <Label htmlFor="custom-title">직접 적기</Label>
                 <Input
                   id="custom-title"
@@ -136,7 +137,8 @@ export function AddItemDrawer({
                   placeholder="예) 공항에서 호텔로 이동"
                 />
               </div>
-              <DrawerFooter>
+              </div>
+              <DrawerFooter className="px-5 pt-5">
                 <Button type="submit" size="lg" className="w-full" disabled={add.isPending || !title.trim()}>
                   {add.isPending ? <Spinner /> : null} 추가하기
                 </Button>

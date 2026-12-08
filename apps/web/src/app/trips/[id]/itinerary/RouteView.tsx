@@ -181,7 +181,10 @@ export function RouteMap({
     <div className={cn("relative", !bare && "mt-3", className)}>
       <div
         ref={container}
-        className={cn("w-full overflow-hidden", bare ? "h-full" : "h-80 rounded-lg border border-border [.h-full>&]:h-full")}
+        className={cn(
+          "w-full overflow-hidden",
+          // 화면 위 작은 지도: 아래쪽이 시트에 반쯤 가려 출처 줄이 어중간하게 잘리므로 숨긴다 (전체화면 지도에는 "i"로 남는다)
+          bare ? "h-full [&_.maplibregl-ctrl-bottom-right]:hidden" : "h-80 rounded-lg border border-border [.h-full>&]:h-full")}
         role="region"
         aria-label="일정 지도"
       />

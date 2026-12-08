@@ -49,7 +49,8 @@ export function ItineraryView() {
   const swipe = useTabSwipe([ALL, ...days], day, setDay);
 
   const scheduled = new Set(items?.flatMap((i) => (i.place ? [i.place.id] : [])) ?? []);
-  const unscheduled = places?.filter((p) => p.status === "confirmed" && !scheduled.has(p.id)) ?? [];
+  // 일정을 아직 못 받았으면 비워 둔다 (안 그러면 확정한 곳이 모두 "넣을 곳"으로 잠깐 보였다 사라진다)
+  const unscheduled = items === undefined ? [] : (places?.filter((p) => p.status === "confirmed" && !scheduled.has(p.id)) ?? []);
 
   const routes = useMemo(
     () => days.map((d, i) => ({ day: d, index: i, color: dayColor(i), label: `${i + 1}일차`, ...stopsOf(items ?? [], d) })),
@@ -155,7 +156,7 @@ export function ItineraryView() {
         <div className="mt-4 flex items-center justify-between gap-2">
           <h2 className="text-[19px] font-extrabold">
             {current ? formatDay(current.day) : "전체 일정"}{" "}
-            <span className="text-point">{current ? `${dayItems}곳` : `${items?.length ?? 0}곳`}</span>
+            {items !== undefined ? <span className="text-point">{current ? `${dayItems}곳` : `${items.length}곳`}</span> : null}
           </h2>
           {current && items !== undefined ? (
             <ReorderButton tripId={trip.id} day={current.day} dayLabel={current.label} stops={current.stops} items={items} />
