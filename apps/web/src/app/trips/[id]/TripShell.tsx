@@ -14,7 +14,10 @@ import { saveTripForOffline } from "@/lib/offline";
 import { useTrip } from "@/lib/tripQueries";
 import { useTripEvents } from "@/lib/useTripEvents";
 import { cn } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TripSkeleton } from "./TripSkeletons";
+
+// 레이아웃(layout.tsx)이 여기서 가져다 쓴다
+export { TripSkeleton };
 import { Character } from "@/components/brand/Brand";
 import { TripProvider } from "./TripContext";
 
@@ -151,29 +154,6 @@ function TripMessage({ title, body }: { title: string; body: string }) {
       <Link href="/" className="mt-6 text-sm font-semibold text-primary">
         처음으로
       </Link>
-    </div>
-  );
-}
-
-/**
- * 불러오는 동안 실제 화면과 같은 자리에 회색 막대를 보여준다(스켈레톤).
- * "불러오는 중…" 글자보다 화면이 덜 흔들리고, 무엇이 나올지 미리 짐작할 수 있다.
- */
-export function TripSkeleton() {
-  return (
-    <div aria-busy="true" aria-label="여행 불러오는 중">
-      <Skeleton className="h-4 w-16" />
-      <Skeleton className="mt-5 h-8 w-3/4" />
-      <Skeleton className="mt-3 h-4 w-1/2" />
-      <Skeleton className="mt-10 h-4 w-20" />
-      <div className="mt-3 flex flex-col gap-2">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-center gap-3 rounded-lg border border-border px-4 py-3">
-            <Skeleton className="size-8 rounded-full" />
-            <Skeleton className="h-4 w-24" />
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
