@@ -15,6 +15,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
 import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
@@ -36,6 +37,8 @@ class GeoFlowTest(
     @Autowired private val tokens: SessionTokens,
     @Autowired private val json: ObjectMapper,
     @Autowired private val trips: TripRepository,
+    @Autowired private val places: PlacesClient,
+    @Autowired private val jdbc: JdbcTemplate,
 ) {
     companion object {
         @Container
@@ -156,7 +159,7 @@ class GeoFlowTest(
     }
 
     @Test
-    fun `장소 사진 - 사진 주소로 보내고 하루 동안 다시 묻지 않으며, 사진이 없으면 404`() {
+    fun `장소 사진 - 사진 주소로 보내고 하루 동안 다시 묻지 않으며, 크게 보기도 같은 주소, 사진이 없으면 404`() {
         val me = login()
         // 검색 결과에 들어 있던 사진 이름은 기억해 두어 사진 이름을 따로 묻지 않는다
         mockMvc.get("/api/geo/search?q=사진 테스트") { cookie(me) }.andExpect { status { isOk() } }
@@ -165,18 +168,19 @@ class GeoFlowTest(
         repeat(2) {
             mockMvc.get("/api/geo/photo/peak") { cookie(me) }.andExpect {
                 status { isFound() }
-                header { string("Location", "https://lh3.googleusercontent.com/fake/p1-400") }
+                header { string("Location", "https://lh3.googleusercontent.com/fake/p1-800") }
                 header { string("Cache-Control", "max-age=86400, private") }
             }
         }
         assertEquals(names, photoNameCalls.get())
         assertEquals(1, photoUriCalls.get() - uris)
 
-        // 크게 보기는 큰 사진 주소로 따로
+        // 크게 보기(예전 주소 ?size=large 포함)도 같은 사진 주소: 요금이 한 번 더 붙지 않는다
         mockMvc.get("/api/geo/photo/peak?size=large") { cookie(me) }.andExpect {
             status { isFound() }
-            header { string("Location", "https://lh3.googleusercontent.com/fake/p1-1200") }
+            header { string("Location", "https://lh3.googleusercontent.com/fake/p1-800") }
         }
+        assertEquals(1, photoUriCalls.get() - uris)
 
         // 처음 보는 장소는 사진 이름부터 가볍게 묻는다
         mockMvc.get("/api/geo/photo/hk-dimsum") { cookie(me) }.andExpect { status { isFound() } }
@@ -219,9 +223,40 @@ class GeoFlowTest(
             override fun details(placeId: String, sessionToken: String?, languageCode: String) = error("부르면 안 됨")
             override fun searchText(query: String, biasLat: Double?, biasLng: Double?, max: Int) = error("부르면 안 됨")
         }
-        val service = GeoService(disabled, trips)
+        val service = GeoService(disabled, trips, GoogleBudget(jdbc, 1, 1, 1, 1, 1))
         assertEquals(false, service.enabled)
         assertFailsWith<GeoDisabledException> { service.autocomplete("홍콩", null, true, null, null) }
+    }
+
+    @Test
+    fun `하루 상한 - 넘으면 사진은 없음, 검색은 빈 목록, 상세는 429, 사진 주소는 DB에 하루 기억`() {
+        jdbc.update("DELETE FROM google_usage")
+        jdbc.update("DELETE FROM google_photo_cache")
+        val budget = GoogleBudget(jdbc, 1, 1, 1, 1, 1)
+        val service = GeoService(places, trips, budget)
+
+        // 검색: 한 번은 된다 (결과에 든 사진 이름도 기억)
+        assertEquals(true, service.search("상한 테스트 1", null, null).isNotEmpty())
+
+        // 사진: 첫 장은 사고(DB에 기억), 두 번째 다른 장소는 상한이라 없음
+        assertEquals("https://lh3.googleusercontent.com/fake/p1-800", service.photo("hk-dimsum"))
+        assertEquals(null, service.photo("peak"))
+        // 서버가 다시 켜진 것처럼 새 서비스(메모리 캐시 없음)로 물어도 DB에 기억한 주소를 쓴다 (구글을 부르지 않음)
+        val calls = photoUriCalls.get()
+        assertEquals("https://lh3.googleusercontent.com/fake/p1-800", GeoService(places, trips, budget).photo("hk-dimsum"))
+        assertEquals(calls, photoUriCalls.get())
+
+        // 검색: 다음 새 검색어는 상한이라 빈 목록 (빈 결과를 캐시에 넣지 않는다)
+        assertEquals(true, service.search("상한 테스트 2", null, null).isEmpty())
+
+        // 자동완성: 한 번은 되고, 다음은 빈 목록
+        assertEquals(true, service.autocomplete("홍콩", null, true, null, null).isNotEmpty())
+        assertEquals(true, service.autocomplete("홍콩", null, true, null, null).isEmpty())
+
+        // 상세: 한 번은 되고, 다음 새 장소는 상한 예외(429)
+        service.detail("hk-dimsum", null)
+        assertFailsWith<GoogleLimitException> { service.detail("peak", null) }
+        assertEquals(2, budget.usedToday(GoogleSku.DETAILS))
     }
 
     @Test

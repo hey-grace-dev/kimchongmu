@@ -42,7 +42,7 @@ function PhotoBody({ target }: { target: PhotoTarget }) {
       {showPhoto ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={`${placePhotoUrl(target.googlePlaceId!)}?size=large`}
+          src={placePhotoUrl(target.googlePlaceId!)}
           alt={target.name}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}

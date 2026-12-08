@@ -73,8 +73,8 @@ class GeoController(private val geo: GeoService) {
      * size=large면 크게 보기용 큰 사진.
      */
     @GetMapping("/api/geo/photo/{placeId}")
-    fun photo(user: AuthUser, @PathVariable placeId: String, @RequestParam(required = false) size: String?): ResponseEntity<Void> {
-        val uri = geo.photo(placeId.take(300), large = size == "large") ?: return ResponseEntity.notFound().build()
+    fun photo(user: AuthUser, @PathVariable placeId: String): ResponseEntity<Void> {
+        val uri = geo.photo(placeId.take(300)) ?: return ResponseEntity.notFound().build()
         return ResponseEntity.status(HttpStatus.FOUND)
             .location(URI.create(uri))
             .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
