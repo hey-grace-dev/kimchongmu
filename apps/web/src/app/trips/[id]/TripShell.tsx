@@ -115,28 +115,24 @@ function TripTabs({ tripId }: { tripId: number }) {
       aria-label="여행 메뉴"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto flex max-w-md px-4">
+      {/* 켜진 탭만 남색 알약에 아이콘+이름, 나머지는 아이콘만 (이름은 화면 읽기용으로 남긴다) */}
+      <ul className="mx-auto flex max-w-md items-center justify-between px-6 pt-2 pb-2.5">
         {tabs.map(({ href, label, icon: Icon, also }) => {
           const active = pathname === href || also.includes(pathname);
           return (
-            <li key={href} className="flex-1">
+            <li key={href}>
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-1 pt-2 pb-2.5 text-[11px]",
-                  active ? "font-bold text-primary" : "font-medium text-muted-foreground",
+                  "flex h-10 items-center justify-center rounded-full transition-all duration-200",
+                  active
+                    ? "gap-1.5 bg-primary px-3.5 text-[13px] font-bold text-primary-foreground"
+                    : "w-10 text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span
-                  className={cn(
-                    "flex h-7 w-14 items-center justify-center rounded-full transition-colors",
-                    active && "bg-primary-soft",
-                  )}
-                >
-                  <Icon className="size-[21px]" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
-                </span>
-                {label}
+                <Icon className={active ? "size-[18px]" : "size-[22px]"} strokeWidth={active ? 2.3 : 1.9} aria-hidden />
+                <span className={active ? undefined : "sr-only"}>{label}</span>
               </Link>
             </li>
           );
