@@ -110,7 +110,7 @@ function DestinationForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md flex-col">
       <DrawerHeader>
         <DrawerTitle>어디로 가나요</DrawerTitle>
-        <DrawerDescription className="break-keep">도시를 검색해서 고르면 가볼 만한 곳 추천과 지도가 그곳으로 바뀌어요.</DrawerDescription>
+        <DrawerDescription className="break-keep">도시를 검색해서 고르면 추천 장소와 지도가 그곳으로 바뀌어요.</DrawerDescription>
       </DrawerHeader>
       <div className="px-4">
         {geoEnabled ? (

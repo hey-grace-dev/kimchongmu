@@ -24,7 +24,7 @@ export function useRecommendations(tripId: number, enabled: boolean) {
 }
 
 /**
- * 목적지 근처 가볼 만한 곳 (Google 검색 결과). "+"를 누르면 바로 후보로 올라간다.
+ * 목적지 근처 추천 장소 "이런 곳은 어때요?" (Google 검색 결과). "+"를 누르면 바로 후보로 올라간다.
  * 이미 후보에 있는 곳(이름이 같은 곳)은 빼고 보여준다.
  */
 export function Recommendations({ tripId, places }: { tripId: number; places: Place[] }) {
@@ -55,7 +55,7 @@ export function Recommendations({ tripId, places }: { tripId: number; places: Pl
   return (
     <section className="mt-6" aria-label="추천 장소">
       <h3 className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-        <SparklesIcon className="size-3.5" /> 가볼 만한 곳
+        <SparklesIcon className="size-3.5" /> 이런 곳은 어때요?
       </h3>
       <ul data-no-tab-swipe className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1">
         {isLoading
