@@ -36,6 +36,8 @@ class MigrationTest(@Autowired private val jdbc: JdbcTemplate) {
                 "stored_files", // V4: 바우처 파일 내용
                 "push_subscriptions", "notification_log", // V7: 웹 푸시 알림
                 "checklist_items", // V8: 준비물
+                "google_photo_cache", // V13: 사진 주소 하루 기억
+                "google_usage", // V13: 구글 호출 하루 상한
             ),
             tables,
         )

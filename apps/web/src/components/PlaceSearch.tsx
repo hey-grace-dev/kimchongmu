@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapPinIcon, SearchIcon } from "lucide-react";
-import { fetchGeoEnabled, geoAutocomplete, geoPlace, type GeoPlace, type GeoSuggestion } from "@/lib/api";
+import { toast } from "sonner";
+import { ApiError, fetchGeoEnabled, geoAutocomplete, geoPlace, type GeoPlace, type GeoSuggestion } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -67,6 +68,13 @@ export function PlaceSearch({ id, kind, placeholder, bias, onTextChange, onPick,
     setLoading(true);
     try {
       onPick(await geoPlace(s.placeId, session.current));
+    } catch (e) {
+      // 이름은 칸에 남겨 두어 그대로 직접 입력으로 이어갈 수 있다. 429 = 오늘 구글 호출 상한
+      toast.error(
+        e instanceof ApiError && e.status === 429
+          ? "오늘은 장소 검색을 많이 써서 쉬고 있어요. 이름을 직접 적어 주세요"
+          : "장소 정보를 불러오지 못했어요",
+      );
     } finally {
       setLoading(false);
       session.current = newSession(); // 하나 골랐으면 다음 검색은 새 세션

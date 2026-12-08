@@ -36,6 +36,13 @@ app:
   google:
     # Google Places API (New) 키. 비어 있으면 장소 검색·추천이 꺼지고 화면은 직접 입력만 보여준다
     places-api-key: ${GOOGLE_PLACES_API_KEY:}
+    # 요금 종류별 하루 상한 (geo/GoogleBudget). 기본값은 무료 한도 안. 넘으면 사진은 이모지로, 검색은 직접 입력으로 바뀐다
+    daily-limit:
+      photo: ${GOOGLE_DAILY_PHOTO:30}
+      details: ${GOOGLE_DAILY_DETAILS:150}
+      details-local: ${GOOGLE_DAILY_DETAILS_LOCAL:300}
+      search: ${GOOGLE_DAILY_SEARCH:150}
+      autocomplete: ${GOOGLE_DAILY_AUTOCOMPLETE:600}
   auth:
     # 로컬 개발용 기본값. 운영에서는 반드시 JWT_SECRET 환경 변수로 32자 이상 임의 문자열을 넣는다.
     jwt-secret: ${JWT_SECRET:local-dev-only-secret-change-me-0123456789}
