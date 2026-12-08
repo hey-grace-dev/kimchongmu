@@ -139,10 +139,14 @@ function NextTripBanner({ trip, timing }: { trip: TripSummary; timing: Extract<T
     <Link
       href={`/trips/${trip.id}`}
       aria-label={`${timing.kind === "ongoing" ? "지금 여행 중" : "가장 빠른 여행까지"} ${dDayLabel(timing)}, ${trip.title}`}
-      className="relative mt-6 block overflow-hidden rounded-3xl bg-hero px-5 pt-5 pb-5 text-on-hero shadow-lg shadow-primary/20"
+      className={cn(
+        "relative mt-6 block overflow-hidden rounded-3xl px-5 pt-5 pb-5 text-on-hero shadow-lg",
+        // 사진이 있으면 남색 대신 검정 바탕 (사진이 푸르게 보이지 않게)
+        trip.coverUrl ? "bg-black shadow-black/20" : "bg-hero shadow-primary/20",
+      )}
     >
       <CoverBackdrop url={trip.coverUrl} />
-      <Character onDark className="pointer-events-none absolute top-4 right-4 w-[64px] -rotate-3" />
+      <Character onDark className="pointer-events-none absolute top-4 right-4 w-[52px] -rotate-3" />
       <p className="relative text-sm text-on-hero/80">{timing.kind === "ongoing" ? "지금 여행 중" : "가장 빠른 여행까지"}</p>
       <p className="relative mt-0.5 text-[40px] leading-none font-black tracking-tight tabular-nums">{dDayLabel(timing)}</p>
       <p className="relative mt-4 truncate pr-16 text-lg font-extrabold">{trip.title}</p>
@@ -161,7 +165,7 @@ function TripRow({ trip: t, timing }: { trip: TripSummary; timing: TripTiming })
       draggable={false}
       className={cn(
         "relative flex items-center gap-3 overflow-hidden rounded-2xl px-4",
-        photo ? "bg-hero py-5 text-on-hero" : "border border-border bg-surface py-3.5 hover:bg-bg-subtle",
+        photo ? "bg-black py-5 text-white" : "border border-border bg-surface py-3.5 hover:bg-bg-subtle",
       )}
     >
       <CoverBackdrop url={t.coverUrl} />

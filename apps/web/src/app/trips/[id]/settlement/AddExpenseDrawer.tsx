@@ -116,19 +116,19 @@ function ExpenseForm({ tripId, baseCurrency, localCurrency, members, meId, onClo
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md flex-col">
-      <DrawerHeader>
+    <form onSubmit={onSubmit} className="mx-auto flex w-full max-w-md min-w-0 flex-col overflow-x-hidden">
+      <DrawerHeader className="px-5 pt-5 pb-6">
         <DrawerTitle>지출 기록</DrawerTitle>
       </DrawerHeader>
 
-      <div className="flex flex-col gap-4 px-4">
+      <div className="flex min-w-0 flex-col gap-5 px-5 pb-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="expense-title">어디에 썼나요</Label>
           <Input id="expense-title" name="title" required maxLength={200} placeholder="예) 저녁, 택시, 입장권" />
         </div>
 
-        <div className="grid grid-cols-[1fr_8.5rem] gap-3">
-          <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8.5rem)] gap-3">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor="expense-amount">금액</Label>
             <Input
               id="expense-amount"
@@ -140,7 +140,7 @@ function ExpenseForm({ tripId, baseCurrency, localCurrency, members, meId, onClo
               aria-invalid={amountText !== "" && amount === null}
             />
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor="expense-currency">통화</Label>
             <CurrencySelect id="expense-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full" />
           </div>
@@ -223,7 +223,7 @@ function ExpenseForm({ tripId, baseCurrency, localCurrency, members, meId, onClo
         </fieldset>
       </div>
 
-      <DrawerFooter>
+      <DrawerFooter className="px-5 pt-4">
         <Button type="submit" size="lg" className="w-full" disabled={create.isPending}>
           {create.isPending ? <Spinner /> : null}
           {create.isPending ? "기록하는 중…" : "기록하기"}
