@@ -21,6 +21,12 @@ updates:
     groups:
       api-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Spring Boot 4·Gradle 9는 큰 변경(Jackson 3, 모듈 분리 등)이라 자동 PR로 올리지 않고 따로 계획해서 옮긴다
+      - dependency-name: "org.springframework.boot"
+        update-types: [version-update:semver-major]
+      - dependency-name: "gradle-wrapper"
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
