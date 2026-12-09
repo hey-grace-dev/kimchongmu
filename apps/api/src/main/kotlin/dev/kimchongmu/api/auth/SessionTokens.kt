@@ -29,12 +29,13 @@ class SessionTokens(private val props: AuthProperties, private val clock: Clock 
 
     val maxAge: Duration get() = Duration.ofDays(props.sessionDays)
 
-    fun issue(userId: Long): String {
+    /** ttl: 토큰이 유효한 기간. 보통은 로그인 유지 기간(maxAge), 둘러보기는 하루 */
+    fun issue(userId: Long, ttl: Duration = maxAge): String {
         val now = clock.instant()
         return Jwts.builder()
             .subject(userId.toString())
             .issuedAt(Date.from(now))
-            .expiration(Date.from(now.plus(maxAge)))
+            .expiration(Date.from(now.plus(ttl)))
             .signWith(key)
             .compact()
     }

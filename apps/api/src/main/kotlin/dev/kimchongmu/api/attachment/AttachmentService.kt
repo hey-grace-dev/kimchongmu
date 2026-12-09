@@ -20,7 +20,7 @@ const val MAX_FILES_PER_BOOKING = 10
 /**
  * 바우처 규칙
  * - 여행 멤버만 올리고 볼 수 있다(아니면 404). 지우기는 올린 사람이나 총무만(403).
- * - 사진(JPG·PNG·WEBP·HEIC)과 PDF만, 5MB까지, 예약 하나에 10개까지.
+ * - 사진(JPG·PNG·WEBP·HEIC)과 PDF만, 5MB까지, 예약 하나에 10개까지. 여행·전체 합계 상한과 데모 금지는 UploadGuard.
  * - 파일 종류는 사용자가 보낸 Content-Type을 믿지 않고 파일 앞부분(매직 넘버)으로 판단한다.
  *   "사진.jpg"라는 이름으로 HTML을 올려 다른 멤버 브라우저에서 스크립트가 실행되는 일을 막는다.
  * - 올리거나 지우면 그 예약이 바뀐 것이므로 booking.updated 이벤트를 보낸다.
@@ -32,6 +32,7 @@ class AttachmentService(
     private val trips: TripRepository,
     private val storage: FileStorage,
     private val events: ApplicationEventPublisher,
+    private val guard: UploadGuard,
 ) {
 
     @Transactional
@@ -45,6 +46,7 @@ class AttachmentService(
         if (attachments.countForBooking(bookingId) >= MAX_FILES_PER_BOOKING) {
             throw ConflictException("바우처는 한 항목에 ${MAX_FILES_PER_BOOKING}개까지 올릴 수 있어요")
         }
+        guard.check(booking.tripId, userId, content.size) // 데모 사용자·여행 합계·전체 합계 상한
 
         val key = UUID.randomUUID().toString()
         storage.put(key, content) // DB 저장소라 같은 트랜잭션: 아래 insert가 실패하면 파일도 함께 취소된다

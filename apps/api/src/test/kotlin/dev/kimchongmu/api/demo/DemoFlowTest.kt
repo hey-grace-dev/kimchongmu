@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.post
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
+import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -42,10 +43,13 @@ class DemoFlowTest(
     }
 
     private fun start(): Pair<Cookie, Long> {
-        val res = mockMvc.post("/api/auth/demo").andExpect { status { isOk() } }.andReturn().response
+        val res = mockMvc.post("/api/auth/demo") { header(DEMO_HEADER, DEMO_HEADER_VALUE) }.andExpect { status { isOk() } }.andReturn().response
         val cookie = res.getCookie(SESSION_COOKIE)!!
         assertTrue(cookie.isHttpOnly)
         assertEquals(DEMO_TTL.seconds.toInt(), cookie.maxAge)
+        // 토큰 자체도 하루 뒤 만료 (쿠키만 하루고 토큰은 30일이면, 쿠키를 복사해 두고 계속 쓸 수 있다)
+        val payload = json.readTree(Base64.getUrlDecoder().decode(cookie.value.split(".")[1]))
+        assertEquals(DEMO_TTL.seconds, payload["exp"].asLong() - payload["iat"].asLong())
         return cookie to json.readTree(res.contentAsString)["tripId"].asLong()
     }
 
@@ -94,10 +98,16 @@ class DemoFlowTest(
     }
 
     @Test
+    fun `우리 화면의 표시 헤더가 없으면 403 (다른 사이트가 몰래 둘러보기로 로그인시키지 못하게)`() {
+        mockMvc.post("/api/auth/demo").andExpect { status { isForbidden() } }
+        mockMvc.post("/api/auth/demo") { header(DEMO_HEADER, "x") }.andExpect { status { isForbidden() } }
+    }
+
+    @Test
     fun `하루 상한을 넘으면 429`() {
         var limited = false
         repeat(10) {
-            val status = mockMvc.post("/api/auth/demo").andReturn().response.status
+            val status = mockMvc.post("/api/auth/demo") { header(DEMO_HEADER, DEMO_HEADER_VALUE) }.andReturn().response.status
             if (status == 429) limited = true
         }
         assertTrue(limited, "하루 상한(6)을 넘으면 막혀야 함")

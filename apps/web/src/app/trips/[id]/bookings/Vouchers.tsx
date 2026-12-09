@@ -38,7 +38,11 @@ export function Vouchers({ tripId, booking, isOrganizer }: { tripId: number; boo
             ? "사진(JPG·PNG·WEBP·HEIC)이나 PDF만 올릴 수 있어요"
             : e instanceof ApiError && e.status === 409
               ? `바우처는 ${MAX_FILES}개까지 올릴 수 있어요`
-              : "올리지 못했어요";
+              : e instanceof ApiError && e.status === 403
+                ? "둘러보기에서는 파일을 올릴 수 없어요"
+                : e instanceof ApiError && e.status === 507
+                  ? "파일을 더 올릴 공간이 없어요. 안 쓰는 파일을 지워 주세요"
+                  : "올리지 못했어요";
         toast.error(`${original.name}: ${message}`);
       }
     }
