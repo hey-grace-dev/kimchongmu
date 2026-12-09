@@ -54,10 +54,12 @@ app:
   # 로그인 없이 둘러보기(demo/Demo.kt). 하루에 만들 수 있는 데모 여행 수
   demo:
     daily-limit: ${DEMO_DAILY_LIMIT:200}
-  # 파일 올리기 상한 (attachment/UploadGuard). 여행 하나 / 서비스 전체(DB에 저장된 파일 합계)
+  # 파일 올리기 상한 (attachment/UploadGuard). 여행 하나 / 서비스 전체 파일 합계
+  # 전체 합계는 저장소에 따라 다르다: DB에 둘 때 400MB(무료 DB 보호), R2에 둘 때 8GB(R2 무료 10GB 안)
   upload:
     trip-limit-mb: ${UPLOAD_TRIP_LIMIT_MB:50}
     total-limit-mb: ${UPLOAD_TOTAL_LIMIT_MB:400}
+    r2-total-limit-mb: ${UPLOAD_R2_TOTAL_LIMIT_MB:8192}
   # 파일 저장소. R2_ENDPOINT가 비어 있으면 DB에 저장한다 (attachment/R2FileStorage)
   # 예) R2_ENDPOINT=https://<계정 ID>.r2.cloudflarestorage.com
   storage:
