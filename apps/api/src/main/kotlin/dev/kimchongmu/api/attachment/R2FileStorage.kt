@@ -1,5 +1,6 @@
 package dev.kimchongmu.api.attachment
 
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -61,12 +62,30 @@ class R2StorageConfig {
         db: DbFileStorage,
     ): FileStorage {
         val s3 = S3Client.builder()
-            .endpointOverride(URI.create(endpoint))
+            .endpointOverride(R2Endpoint.normalize(endpoint, bucket))
             .region(Region.of("auto")) // R2는 지역 대신 auto
             .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)))
             .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
             .httpClient(UrlConnectionHttpClient.create())
             .build()
+        LoggerFactory.getLogger(R2StorageConfig::class.java)
+            .info("파일 저장소: Cloudflare R2 (버킷 {}, 주소 {})", bucket, R2Endpoint.normalize(endpoint, bucket).host)
         return R2FileStorage(s3, bucket, db)
+    }
+}
+
+object R2Endpoint {
+    /**
+     * R2 주소는 "https://<계정 ID>.r2.cloudflarestorage.com" 이어야 한다.
+     * Cloudflare 화면에서 복사하면 끝에 "/버킷이름"이 붙어 있는 경우가 많아, 그대로 쓰면 파일이
+     * 버킷 안의 "버킷이름/" 폴더로 들어가거나 엉뚱한 버킷을 찾는다. 그래서 주소 뒤의 경로·공백은 떼어 낸다.
+     */
+    fun normalize(raw: String, bucket: String): URI {
+        val uri = URI.create(raw.trim().let { if ("://" in it) it else "https://$it" })
+        if (!uri.path.isNullOrEmpty() && uri.path != "/") {
+            LoggerFactory.getLogger(R2Endpoint::class.java)
+                .warn("R2_ENDPOINT 끝의 경로({})는 무시해요. 버킷은 R2_BUCKET({})으로 정해요", uri.path, bucket)
+        }
+        return URI.create("${uri.scheme}://${uri.authority}")
     }
 }
