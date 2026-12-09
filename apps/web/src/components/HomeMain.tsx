@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
 import { useMe } from "@/lib/expenseQueries";
@@ -7,10 +8,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DemoButton } from "@/components/DemoButton";
 import { KakaoLoginButton } from "@/components/KakaoLoginButton";
-import { LandingIntro } from "@/components/LandingIntro";
 import { MyTrips } from "@/components/MyTrips";
 import { NotificationToggle } from "@/components/NotificationToggle";
 import { ServerWakingNotice } from "@/components/ServerWakingNotice";
+
+/**
+ * 소개 페이지 본문(화면 미리보기 슬라이드 포함)은 따로 불러온다.
+ * 로그인한 사람은 보지 않으니 슬라이드 코드(embla)를 받지 않는다. 서버 렌더링은 그대로라 검색·미리보기에는 보인다.
+ */
+const LandingIntro = dynamic(() => import("@/components/LandingIntro").then((m) => m.LandingIntro));
 
 /**
  * 첫 화면 가운데.

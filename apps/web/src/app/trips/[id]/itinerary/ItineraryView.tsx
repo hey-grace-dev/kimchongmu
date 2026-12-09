@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useTabSwipe } from "@/components/useTabSwipe";
 import { formatDistance } from "@/components/map/useMapLibre";
 import { useCurrentTrip } from "../TripContext";
-import { EditDatesDrawer } from "../TripEditDrawers";
+import { LazyEditDatesDrawer } from "../LazyEditDrawers";
 import { AddItemDrawer, type AddTarget } from "./AddItemDrawer";
 import { ItineraryBoard } from "./ItineraryBoard";
 import { ALL, dayColor, pathLength, stopsOf } from "./routePlan";
@@ -100,7 +100,7 @@ export function ItineraryView() {
             </p>
           )}
         </Sheet>
-        <EditDatesDrawer open={editingDates} onOpenChange={setEditingDates} />
+        <LazyEditDatesDrawer open={editingDates} onOpenChange={setEditingDates} />
       </>
     );
   }
