@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckIcon } from "lucide-react";
 import { toast } from "sonner";
+import { enqueueExpense, isNetworkError } from "@/lib/pendingExpenses";
 import { fetchExchangeRate, type ExchangeRate, type Member } from "@/lib/api";
 import { useCreateExpense } from "@/lib/expenseQueries";
 import { currencyDigits, formatMoney, parseMoney } from "@/lib/money";
@@ -110,7 +111,14 @@ function ExpenseForm({ tripId, baseCurrency, localCurrency, members, meId, onClo
       }
       toast.success(`${title} · ${formatMoney(amount, currency)} 기록했어요`);
       onClose();
-    } catch {
+    } catch (err) {
+      if (isNetworkError(err)) {
+        // 인터넷이 끊겼으면 버리지 않고 모아 두었다가 연결되면 보낸다
+        enqueueExpense(tripId, { title, amount, currency, rateToBase: rate, payerId, participantIds: [...participants] });
+        toast(`${title} · ${formatMoney(amount, currency)} 저장해 뒀어요. 인터넷이 연결되면 자동으로 보낼게요`);
+        onClose();
+        return;
+      }
       toast.error("기록하지 못했어요");
     }
   }

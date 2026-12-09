@@ -31,7 +31,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 export type HealthResponse = { status: "ok"; version: string };
 
 /** demo: "로그인 없이 둘러보기"로 들어온 사람 (하루 뒤 데이터가 지워진다) */
-export type Me = { id: number; nickname: string; avatarUrl: string | null; demo?: boolean };
+export type Me = {
+  id: number;
+  nickname: string;
+  avatarUrl: string | null;
+  demo?: boolean;
+  /** 내 송금 링크 (토스 toss.me / 카카오페이 송금 코드) */
+  paymentLink?: string | null;
+};
 
 /** 지금 로그인한 사람. 로그인 안 했으면 null (401 오류 대신 200 + null로 받는다) */
 export async function fetchMe(): Promise<Me | null> {
@@ -442,7 +449,8 @@ export type SettlementResult = {
   baseCurrency: string;
   totalSpent: number;
   balances: { person: Person; paid: number; owed: number; net: number }[];
-  transfers: { from: Person; to: Person; amount: number }[];
+  /** toPaymentLink: 받는 사람이 등록한 송금 링크 (없으면 비어 있음) */
+  transfers: { from: Person; to: Person; amount: number; toPaymentLink?: string | null }[];
 };
 
 export type ExchangeRate = { from: string; to: string; rate: number; date: string };
@@ -456,6 +464,10 @@ export async function deleteExpense(expenseId: number): Promise<void> {
   const res = await fetch(`${API_BASE_URL}/api/expenses/${expenseId}`, { method: "DELETE", credentials: "include" });
   if (!res.ok) throw new ApiError(res.status, `DELETE /api/expenses/${expenseId} failed: ${res.status}`);
 }
+
+/** 내 송금 링크 등록·바꾸기 (null이면 지우기). 토스·카카오페이 주소만 받고, 아니면 400 */
+export const updatePaymentLink = (link: string | null) =>
+  apiFetch<{ link: string | null }>("/api/me/payment-link", { method: "PUT", body: JSON.stringify({ link }) });
 
 export const fetchSettlement = (tripId: number) => apiFetch<SettlementResult>(`/api/trips/${tripId}/settlement`);
 

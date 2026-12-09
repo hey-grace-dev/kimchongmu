@@ -1,15 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowRightIcon, LinkIcon, PlusIcon, SendIcon, Trash2Icon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { useDeleteExpense, useExpenses, useMe, useSettlement } from "@/lib/expenseQueries";
-import { formatMoney } from "@/lib/money";
+import { currencyDigits, formatMoney } from "@/lib/money";
+import { useOpenedOnce } from "@/lib/useOpenedOnce";
+import { usePendingExpenses } from "@/lib/pendingExpenses";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentTrip } from "../TripContext";
 import { AddExpenseDrawer } from "./AddExpenseDrawer";
+
+/** 송금 링크 등록 서랍은 처음 열 때 불러온다 */
+const PaymentLinkDrawer = dynamic(() => import("./PaymentLinkDrawer").then((m) => m.PaymentLinkDrawer), { ssr: false });
+
+/**
+ * 송금하기: 금액을 복사해 두고 받는 사람의 토스·카카오페이 링크를 연다.
+ * (링크에 금액을 붙이는 방법은 앱마다 달라서, 열린 화면에 붙여 넣을 수 있게 복사해 둔다)
+ */
+async function openTransfer(link: string, amountMinor: number, currency: string) {
+  const amount = (amountMinor / 10 ** currencyDigits(currency)).toString();
+  try {
+    await navigator.clipboard.writeText(amount);
+    toast.success(`금액 ${amount}을(를) 복사했어요. 송금 화면에 붙여 넣어 주세요`);
+  } catch {
+    // 복사가 막힌 브라우저면 링크만 연다
+  }
+  window.open(link, "_blank", "noopener,noreferrer");
+}
 
 /**
  * 정산 탭
@@ -23,6 +44,9 @@ export function SettlementView() {
   const { data: me } = useMe();
   const remove = useDeleteExpense(trip.id);
   const [adding, setAdding] = useState(false);
+  const [editingLink, setEditingLink] = useState(false);
+  const pending = usePendingExpenses(trip.id);
+  const linkDrawerLoaded = useOpenedOnce(editingLink);
   const base = settlement?.baseCurrency ?? trip.baseCurrency;
 
   return (
@@ -42,7 +66,7 @@ export function SettlementView() {
           <Skeleton className="h-28 w-full rounded-lg" />
           <Skeleton className="h-16 w-full rounded-lg" />
         </div>
-      ) : expenses.length === 0 ? (
+      ) : expenses.length === 0 && pending.length === 0 ? (
         <div className="mt-6 rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
           아직 기록한 지출이 없어요.
           <br />
@@ -58,20 +82,37 @@ export function SettlementView() {
               <ul className="mt-3 flex flex-col gap-2">
                 {settlement.transfers.map((t, i) => {
                   const mine = me && (t.from.id === me.id || t.to.id === me.id);
+                  const iSend = me?.id === t.from.id;
                   return (
-                    <li
-                      key={i}
-                      className={cn("flex items-center gap-2 rounded-md px-3 py-2", mine ? "bg-accent font-semibold" : "bg-muted")}
-                    >
-                      <span className="truncate">{t.from.nickname}</span>
-                      <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" aria-label="에게" />
-                      <span className="truncate">{t.to.nickname}</span>
-                      <span className="ml-auto shrink-0 tabular-nums">{formatMoney(t.amount, base)}</span>
+                    <li key={i} className={cn("rounded-md px-3 py-2", mine ? "bg-accent font-semibold" : "bg-muted")}>
+                      <div className="flex items-center gap-2">
+                        <span className="truncate">{t.from.nickname}</span>
+                        <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" aria-label="에게" />
+                        <span className="truncate">{t.to.nickname}</span>
+                        <span className="ml-auto shrink-0 tabular-nums">{formatMoney(t.amount, base)}</span>
+                      </div>
+                      {iSend && t.toPaymentLink ? (
+                        <Button size="sm" className="mt-2 w-full" onClick={() => openTransfer(t.toPaymentLink!, t.amount, base)}>
+                          <SendIcon /> {t.to.nickname}님에게 송금하기
+                        </Button>
+                      ) : null}
                     </li>
                   );
                 })}
               </ul>
             )}
+            {/* 나에게 보낼 사람이 있는데 송금 링크가 없으면 등록을 권한다. 있으면 바꾸기만 작게 */}
+            {me && !me.demo ? (
+              settlement.transfers.some((t) => t.to.id === me.id) && !me.paymentLink ? (
+                <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => setEditingLink(true)}>
+                  <LinkIcon /> 내 송금 링크 넣기 (바로 받기)
+                </Button>
+              ) : (
+                <button type="button" className="mt-3 text-xs text-muted-foreground underline" onClick={() => setEditingLink(true)}>
+                  {me.paymentLink ? "내 송금 링크 바꾸기" : "내 송금 링크 넣기"}
+                </button>
+              )
+            ) : null}
           </section>
 
           <section className="mt-6">
@@ -95,6 +136,16 @@ export function SettlementView() {
           <section className="mt-6">
             <h2 className="text-xs font-semibold text-muted-foreground">지출 {expenses.length}건</h2>
             <ul className="mt-2 flex flex-col gap-2">
+              {/* 인터넷이 끊긴 동안 기록해 둔 것: 연결되면 자동으로 보내고, 그 전에는 정산에 들어가지 않는다 */}
+              {pending.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 rounded-lg border border-dashed border-border bg-card p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{p.input.title}</p>
+                    <p className="text-xs text-muted-foreground">인터넷이 연결되면 보내요 · 정산에는 아직 안 들어갔어요</p>
+                  </div>
+                  <p className="font-semibold tabular-nums">{formatMoney(p.input.amount, p.input.currency)}</p>
+                </li>
+              ))}
               {expenses.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3">
                   <div className="min-w-0 flex-1">
@@ -131,6 +182,9 @@ export function SettlementView() {
         </>
       )}
 
+      {linkDrawerLoaded ? (
+        <PaymentLinkDrawer tripId={trip.id} current={me?.paymentLink} open={editingLink} onOpenChange={setEditingLink} />
+      ) : null}
       <AddExpenseDrawer
         tripId={trip.id}
         baseCurrency={trip.baseCurrency}

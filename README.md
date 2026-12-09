@@ -276,7 +276,8 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 | `DELETE /api/attachments/{id}` | 올린 사람·총무만 |
 
 - 파일 종류는 사용자가 보낸 Content-Type이 아니라 파일 앞부분(매직 넘버)으로 판단한다.
-- 파일 내용은 `FileStorage` 인터페이스 뒤에 두고 지금은 DB(`stored_files`, V4)에 저장한다. 파일이 많아지면 S3·R2 구현으로 바꾸면 된다.
+- 파일 내용은 `FileStorage` 인터페이스 뒤에 둔다. 기본은 DB(`stored_files`, V4), `R2_ENDPOINT` 등을 넣으면 Cloudflare R2(`R2FileStorage`). R2로 바꿔도 예전 파일은 DB에서 그대로 읽어서 옮기는 작업이 없다.
+- 남용 막기(`UploadGuard`): 둘러보기 사용자는 올릴 수 없고, 여행당 50MB·DB 전체 400MB까지.
 - 웹은 올리기 전에 사진을 줄인다(긴 쪽 1600px JPEG, 4MB 제한).
 
 ## 정산
@@ -288,12 +289,14 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 | `GET/POST /api/trips/{id}/expenses` | 지출 목록·기록 `{title, amount, currency, rateToBase, payerId, participantIds}` |
 | `DELETE /api/expenses/{id}` | 기록한 사람·낸 사람·총무만 |
 | `GET /api/trips/{id}/settlement` | 사람별 낸 돈·몫·차액과 송금 목록 |
+| `PUT /api/me/payment-link` | 내 송금 링크 `{link}` (토스 `toss.me`·카카오페이 `qr.kakaopay.com`만, 비우면 지우기). 송금 목록의 `toPaymentLink`로 나간다 |
 | `GET /api/exchange-rates?from=&to=` | 지금 환율(Frankfurter·유럽중앙은행 기준, 6시간 캐시). 없는 통화(TWD·VND 등)는 404 → 직접 입력 |
 
 - 금액은 통화의 최소 단위 정수(KRW 0자리, HKD 2자리 …)로 다룬다. 소수 오차를 피하기 위해서다.
 - 지출할 때의 환율을 `rate_to_base`에 저장해, 나중에 환율이 바뀌어도 정산 결과가 그대로다.
 - 똑같이 나누기·비율 나누기는 가장 큰 나머지 방식이라 합이 언제나 정확하다.
 - 송금: 가장 많이 받을 사람과 가장 많이 낼 사람을 짝지어 갚는다 → 최대 (사람 수 − 1)번. `SettlementTest`가 무작위 200회로 "차액 합 0, 송금 후 모두 0"을 확인한다.
+- 바로 송금: 받을 사람이 송금 링크(토스·카카오페이)를 넣어 두면, 보낼 사람 화면에 "○○님에게 송금하기"가 생긴다. 누르면 금액을 복사하고 그 링크를 연다. 계좌번호는 받지 않고, 다른 주소는 피싱에 쓰일 수 있어 거절한다.
 
 ## 당일 모드
 
@@ -332,6 +335,7 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 - 화면·데이터는 네트워크 우선: 연결되면 늘 새로 받고, 연결이 없거나 4초 넘게 응답이 없으면 저장본을 보여준다.
 - 연결이 끊기면 위쪽에 안내 띠가 뜬다. 저장 안 된 화면은 "연결 없음" 안내 화면.
 - 로그아웃하거나 로그인이 풀리면(401) 저장한 화면·데이터를 지운다.
+- 인터넷이 끊긴 채 기록한 **지출**은 휴대폰(localStorage)에 모아 두고 "보내기 대기"로 보여 준다. 연결이 돌아오면 자동으로 보낸다(`lib/pendingExpenses.ts`). 서버가 거절하면 버리고 알린다.
 - 확인: `pnpm build && pnpm start` 후 여행을 열고, 서버를 끄고(또는 비행기 모드) 당일 모드를 연다.
 
 ## 알림 (웹 푸시)

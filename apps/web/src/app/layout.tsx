@@ -37,8 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
-        <OfflineSupport />
         <Providers>
+          {/* 연결이 돌아오면 저장해 둔 지출을 보내려고 Providers 안에 둔다 */}
+          <OfflineSupport />
           {/* 로그인 없이 둘러보는 중이면 맨 위에 안내 띠 */}
           <ErrorReporting />
           <DemoBanner />

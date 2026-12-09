@@ -4,7 +4,14 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 
 /** demo: 로그인 없이 둘러보기로 만든 사용자 (하루 뒤 지워진다. demo/Demo.kt) */
-data class User(val id: Long, val nickname: String, val avatarUrl: String?, val demo: Boolean = false)
+data class User(
+    val id: Long,
+    val nickname: String,
+    val avatarUrl: String?,
+    val demo: Boolean = false,
+    /** 내 송금 링크 (user/PaymentLink.kt) */
+    val paymentLink: String? = null,
+)
 
 @Repository
 class UserRepository(private val jdbc: JdbcTemplate) {
@@ -27,8 +34,25 @@ class UserRepository(private val jdbc: JdbcTemplate) {
 
     fun findById(id: Long): User? =
         jdbc.query(
-            "SELECT id, nickname, avatar_url, kakao_id LIKE 'demo:%' AS demo FROM users WHERE id = ?",
-            { rs, _ -> User(rs.getLong("id"), rs.getString("nickname"), rs.getString("avatar_url"), rs.getBoolean("demo")) },
+            "SELECT id, nickname, avatar_url, kakao_id LIKE 'demo:%' AS demo, payment_link FROM users WHERE id = ?",
+            { rs, _ ->
+                User(rs.getLong("id"), rs.getString("nickname"), rs.getString("avatar_url"), rs.getBoolean("demo"), rs.getString("payment_link"))
+            },
             id,
         ).firstOrNull()
+
+    fun updatePaymentLink(id: Long, link: String?) {
+        jdbc.update("UPDATE users SET payment_link = ? WHERE id = ?", link, id)
+    }
+
+    /** 여러 사람의 송금 링크 (정산 화면용). 링크가 없는 사람은 빠진다 */
+    fun paymentLinks(ids: Collection<Long>): Map<Long, String> {
+        if (ids.isEmpty()) return emptyMap()
+        val marks = ids.joinToString(",") { "?" }
+        return jdbc.query(
+            "SELECT id, payment_link FROM users WHERE payment_link IS NOT NULL AND id IN ($marks)",
+            { rs, _ -> rs.getLong("id") to rs.getString("payment_link") },
+            *ids.toTypedArray(),
+        ).toMap()
+    }
 }

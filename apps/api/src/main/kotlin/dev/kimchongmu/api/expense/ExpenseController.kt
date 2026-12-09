@@ -3,6 +3,7 @@ package dev.kimchongmu.api.expense
 import dev.kimchongmu.api.auth.AuthUser
 import dev.kimchongmu.api.trip.isOrganizer
 import dev.kimchongmu.api.trip.TripRepository
+import dev.kimchongmu.api.user.UserRepository
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -53,7 +54,8 @@ data class ExpenseResponse(
 
 data class BalanceResponse(val person: PersonResponse, val paid: Long, val owed: Long, val net: Long)
 
-data class TransferResponse(val from: PersonResponse, val to: PersonResponse, val amount: Long)
+/** toPaymentLink: 받는 사람이 등록한 송금 링크 (없으면 null) */
+data class TransferResponse(val from: PersonResponse, val to: PersonResponse, val amount: Long, val toPaymentLink: String? = null)
 
 /** 금액은 모두 기준 통화의 최소 단위 */
 data class SettlementResponse(
@@ -73,7 +75,11 @@ data class ExchangeRateResponse(val from: String, val to: String, val rate: BigD
  * - GET      /api/exchange-rates?from=&to=  지금 환율 (ECB 기준, 없는 통화는 404)
  */
 @RestController
-class ExpenseController(private val service: ExpenseService, private val trips: TripRepository) {
+class ExpenseController(
+    private val service: ExpenseService,
+    private val trips: TripRepository,
+    private val users: UserRepository,
+) {
 
     @GetMapping("/api/trips/{tripId}/expenses")
     fun list(user: AuthUser, @PathVariable tripId: Long): List<ExpenseResponse> {
@@ -103,11 +109,12 @@ class ExpenseController(private val service: ExpenseService, private val trips: 
         val view = service.settlement(tripId, user.id)
         val people = view.members.associate { it.userId to PersonResponse(it.userId, it.nickname, it.avatarUrl) }
         val person = { id: Long -> people[id] ?: PersonResponse(id, "나간 멤버", null) }
+        val links = users.paymentLinks(view.result.transfers.map { it.toUserId }.toSet())
         return SettlementResponse(
             baseCurrency = view.baseCurrency,
             totalSpent = view.totalSpent,
             balances = view.result.balances.map { BalanceResponse(person(it.userId), it.paid, it.owed, it.net) },
-            transfers = view.result.transfers.map { TransferResponse(person(it.fromUserId), person(it.toUserId), it.amount) },
+            transfers = view.result.transfers.map { TransferResponse(person(it.fromUserId), person(it.toUserId), it.amount, links[it.toUserId]) },
         )
     }
 
