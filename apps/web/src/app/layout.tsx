@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { DemoBanner } from "@/components/DemoBanner";
+import { ErrorReporting } from "@/components/ErrorReporting";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { Providers } from "./providers";
 
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <OfflineSupport />
         <Providers>
           {/* 로그인 없이 둘러보는 중이면 맨 위에 안내 띠 */}
+          <ErrorReporting />
           <DemoBanner />
           {children}
         </Providers>

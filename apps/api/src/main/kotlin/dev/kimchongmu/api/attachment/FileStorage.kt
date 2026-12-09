@@ -5,8 +5,9 @@ import org.springframework.stereotype.Component
 
 /**
  * 파일 내용을 저장하는 곳. 서비스는 이 인터페이스만 쓴다.
- * - 지금: [DbFileStorage] — PostgreSQL(BYTEA)에 저장. 새 계정·키 없이 바로 쓸 수 있다.
- * - 나중에(파일이 많아지면): S3·R2 구현을 만들어 갈아 끼우면 된다. 서비스·컨트롤러·테이블(attachments)은 그대로.
+ * - 기본: [DbFileStorage] — PostgreSQL(BYTEA)에 저장. 새 계정·키 없이 바로 쓸 수 있다.
+ * - R2 설정(R2_ENDPOINT 등)을 넣으면: [R2FileStorage] — Cloudflare R2에 저장하고, 예전 파일은 DB에서 읽는다.
+ *   서비스·컨트롤러·테이블(attachments)은 그대로.
  */
 interface FileStorage {
     fun put(key: String, content: ByteArray)
