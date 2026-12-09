@@ -1,5 +1,6 @@
 package dev.kimchongmu.api.trip
 
+import dev.kimchongmu.api.attachment.FileStorage
 import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.ConflictException
 import dev.kimchongmu.api.common.NotFoundException
@@ -37,6 +38,7 @@ class TripService(
     private val users: UserRepository,
     private val itinerary: ItineraryRepository,
     private val events: ApplicationEventPublisher,
+    private val storage: FileStorage,
 ) {
     private val random = SecureRandom()
 
@@ -112,7 +114,10 @@ class TripService(
     @Transactional
     fun delete(tripId: Long, userId: Long) {
         trips.requireOrganizer(tripId, userId, "총무만 여행을 지울 수 있어요")
+        val files = trips.fileKeys(tripId)
         trips.delete(tripId)
+        // 파일 내용(DB 또는 R2)은 여행 행과 따로 있어 직접 지운다. R2면 여기서 안 지우면 영영 남는다
+        files.forEach(storage::delete)
         // 보고 있던 다른 멤버 화면이 여행 정보를 다시 불러 "찾을 수 없어요"로 바뀌게
         events.publishEvent(TripEvent.tripUpdated(tripId))
     }

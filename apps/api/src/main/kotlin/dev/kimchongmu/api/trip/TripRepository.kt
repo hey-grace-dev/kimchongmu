@@ -164,20 +164,23 @@ class TripRepository(private val jdbc: JdbcTemplate) {
             userId,
         )
 
+    /** 이 여행에 딸린 파일 키 (표지 사진 + 바우처). 여행을 지울 때 파일 내용도 지우려고 */
+    fun fileKeys(tripId: Long): List<String> =
+        jdbc.queryForList(
+            """
+            SELECT cover_key FROM trips WHERE id = ? AND cover_key IS NOT NULL
+            UNION ALL
+            SELECT a.file_key FROM attachments a JOIN bookings b ON b.id = a.booking_id WHERE b.trip_id = ?
+            """.trimIndent(),
+            String::class.java,
+            tripId, tripId,
+        )
+
     /**
      * 여행을 통째로 지운다. 후보·투표·일정·예약·지출·준비물·멤버는 DB가 함께 지운다(ON DELETE CASCADE).
-     * 바우처·표지 사진 파일 내용(stored_files)은 키로만 이어져 있어 함께 지워지지 않으니 먼저 직접 지운다.
+     * 바우처·표지 사진 파일 내용은 키로만 이어져 있어(DB 또는 R2) 서비스가 [fileKeys]로 따로 지운다.
      */
     fun delete(tripId: Long) {
-        jdbc.update("DELETE FROM stored_files WHERE file_key = (SELECT cover_key FROM trips WHERE id = ?)", tripId)
-        jdbc.update(
-            """
-            DELETE FROM stored_files WHERE file_key IN (
-                SELECT a.file_key FROM attachments a JOIN bookings b ON b.id = a.booking_id WHERE b.trip_id = ?
-            )
-            """.trimIndent(),
-            tripId,
-        )
         jdbc.update("DELETE FROM trips WHERE id = ?", tripId)
     }
 
