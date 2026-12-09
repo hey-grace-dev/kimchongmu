@@ -23,10 +23,11 @@ jobs:
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
-      - run: pnpm exec tsc --noEmit
       # 단위 테스트 (Vitest): 돈·날짜·정렬·동선·오프라인 지출 대기열
       - run: pnpm test
       - run: pnpm build
+      # 타입 검사는 빌드 뒤에: Next.js가 만드는 타입(PageProps, next-env.d.ts)이 있어야 한다
+      - run: pnpm exec tsc --noEmit
 
   api:
     runs-on: ubuntu-latest
