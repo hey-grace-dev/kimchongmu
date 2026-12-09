@@ -5,6 +5,7 @@ import { DemoBanner } from "@/components/DemoBanner";
 import { ErrorReporting } from "@/components/ErrorReporting";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { Providers } from "./providers";
+import { WebAnalytics } from "@/components/WebAnalytics";
 
 export const metadata: Metadata = {
   // og:image 같은 주소를 "https://도메인/..." 전체 주소로 만들 때 쓰는 기준 주소.
@@ -47,6 +48,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Providers>
         {/* toast.success("...") 같은 알림이 뜨는 자리. 모바일에서 엄지가 닿는 아래쪽 가운데 */}
         <Toaster position="bottom-center" />
+        {/* 방문 통계 (쿠키 없음, 여행 번호는 지우고 보냄) */}
+        <WebAnalytics />
       </body>
     </html>
   );

@@ -277,6 +277,11 @@ cd apps/web && pnpm build && pnpm start -p 3100
 cd apps/web && pnpm e2e
 ```
 
+## 방문 통계와 핵심 지표
+
+- **방문 통계**: Vercel Web Analytics(`components/WebAnalytics.tsx`). 쿠키 없이 화면별 방문 수만 본다. 보내기 전에 주소의 여행 번호·초대 코드를 `[id]`·`[code]`로 바꾼다. Vercel 프로젝트의 Analytics 탭에서 한 번 켜야 모이고, 로컬에서는 보내지 않는다.
+- **핵심 지표**: 퍼널(만듦 → 초대 → 후보 → 투표 → 확정 → 일정 → 할 일 → 지출), 친구 투표율, 할 일 완료율, 주별 추이는 외부 서비스 없이 DB로 센다. [docs/metrics.sql](metrics.sql)의 쿼리를 Neon 콘솔 SQL Editor에 붙여 넣어 실행한다(읽기 전용, 둘러보기 데모 제외).
+
 ## 디자인 토큰
 
 `apps/web/src/app/globals.css`에서 원시 팔레트와 의미 토큰(`--primary`, `--text-muted` 등)을 나눠 관리한다. 컴포넌트는 의미 토큰만 쓰고, 다크 모드는 의미 토큰 값만 바꾼다. shadcn/ui가 쓰는 색 이름(`--background`, `--muted` 등)도 이 토큰에 연결돼 있다.
