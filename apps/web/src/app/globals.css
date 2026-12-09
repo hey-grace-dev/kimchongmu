@@ -52,6 +52,7 @@
   /* semantic */
   --bg: var(--palette-gray-0);
   --bg-subtle: var(--palette-gray-50);
+  --bg-outside: var(--palette-gray-100); /* 넓은 화면에서 앱 바깥 */
   --surface: var(--palette-gray-0);
   --border: var(--palette-gray-200);
   --text: var(--palette-gray-900);
@@ -160,6 +161,22 @@
     font-family: var(--font-sans);
     /* 카카오톡 인앱 브라우저에서 글자 크기 자동 확대 방지 */
     -webkit-text-size-adjust: 100%;
+  }
+  /*
+   * 넓은 화면(태블릿·PC)에서는 앱을 휴대폰 폭으로 가운데 두고, 바깥은 옅은 회색 + 앱 테두리로 구분한다.
+   * 화면에 붙는(fixed) 하단 탭·전체 화면 창도 같은 폭(md:max-w-md)으로 맞춘다.
+   */
+  @media (min-width: 768px) {
+    html {
+      background: var(--bg-outside);
+    }
+    body {
+      max-width: 28rem;
+      margin-inline: auto;
+      box-shadow:
+        0 0 0 1px var(--border),
+        0 8px 32px rgb(15 23 42 / 0.08);
+    }
   }
   /*
    * 아이폰 사파리의 날짜·시간 칸은 자기만의 최소 폭이 있어 width를 줘도 칸 밖으로 넘친다.
