@@ -1,8 +1,8 @@
 plugins {
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
-    kotlin("jvm") version "2.1.21"
-    kotlin("plugin.spring") version "2.1.21"
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.spring") version "2.5.0"
 }
 
 group = "dev.kimchongmu"
@@ -34,15 +34,15 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
 
     // 로그인 쿠키에 담을 JWT(서명된 토큰) 생성·검증
-    implementation("io.jsonwebtoken:jjwt-api:0.12.6")
-    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
+    implementation("io.jsonwebtoken:jjwt-api:0.13.0")
+    runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
 
     // 웹 푸시 알림: 브라우저가 요구하는 암호화(RFC 8291)와 서버 서명(VAPID)을 처리한다
     implementation("nl.martijndwars:web-push:5.1.2")
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // web-push가 끌어오는 jose4j 0.7.9에는 알려진 취약점(CVE-2023-51775)이 있어 고친 버전으로 올린다
-    implementation("org.bitbucket.b_c:jose4j:0.9.6")
+    implementation("org.bitbucket.b_c:jose4j:0.9.7")
     // 전송 결과(HTTP 상태 코드)를 읽으려고 web-push가 쓰는 HTTP 라이브러리를 코드에서도 쓴다
     implementation("org.apache.httpcomponents:httpcore:4.4.16")
 
@@ -59,7 +59,7 @@ dependencies {
     implementation("io.sentry:sentry-spring-boot-starter-jakarta:8.67.0")
 
     // 알림 요청이 제대로 만들어지는지(헤더·암호화) 테스트에서 들여다볼 때
-    testImplementation("org.apache.httpcomponents:httpclient:4.5.13")
+    testImplementation("org.apache.httpcomponents:httpclient:4.5.14")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:junit-jupiter")
