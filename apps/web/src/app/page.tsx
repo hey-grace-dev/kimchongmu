@@ -1,7 +1,6 @@
 import { ApiStatus } from "@/components/ApiStatus";
 import Link from "next/link";
 import { HomeMain } from "@/components/HomeMain";
-import { HowToGuide } from "@/components/HowToGuide";
 import { UserBar } from "@/components/UserBar";
 import { Wordmark } from "@/components/brand/Brand";
 
@@ -13,18 +12,14 @@ export default function Home() {
         <Wordmark className="h-7" priority />
         <UserBar />
       </div>
-      {/* 로그인 전: 소개 + 카카오 로그인 버튼 / 로그인 후: 가장 빠른 여행 D-day + 내 여행 목록 + 새 여행 만들기 */}
+      {/* 로그인 전: 소개 페이지 + 카카오 로그인·둘러보기 버튼 / 로그인 후: 가장 빠른 여행 D-day + 내 여행 목록 + 새 여행 만들기 */}
       <HomeMain />
 
       <div className="mt-4 flex flex-col items-center gap-3">
-        {/* 사용법·개인정보 처리방침은 한 줄로. 처음 오면 사용법 팝업이 한 번 뜨고, 이 버튼으로 다시 볼 수 있다 */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <HowToGuide />
-          <span aria-hidden>·</span>
-          <Link href="/privacy" className="underline">
-            개인정보 처리방침
-          </Link>
-        </div>
+        {/* 사용법은 로그인 전 소개 페이지(LandingIntro)가 대신한다 */}
+        <Link href="/privacy" className="text-xs text-muted-foreground underline">
+          개인정보 처리방침
+        </Link>
         {/* 웹과 API가 연결됐는지 보는 개발용 배지. 배포된 사이트(production)에서는 보이지 않는다 */}
         {process.env.NODE_ENV !== "production" ? <ApiStatus /> : null}
       </div>

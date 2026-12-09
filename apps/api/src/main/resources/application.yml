@@ -51,6 +51,9 @@ app:
     secure-cookie: ${SECURE_COOKIE:false}
     # 테스트 전용 로그인(/api/auth/test-login). 자동 화면 테스트·로컬 확인용. 운영에서는 켜지 않는다
     test-login: ${TEST_LOGIN:false}
+  # 로그인 없이 둘러보기(demo/Demo.kt). 하루에 만들 수 있는 데모 여행 수
+  demo:
+    daily-limit: ${DEMO_DAILY_LIMIT:200}
   # 웹 푸시 알림. 키가 없으면 알림 기능이 꺼진다 (키 만들기: README "알림")
   push:
     vapid-public-key: ${VAPID_PUBLIC_KEY:}
