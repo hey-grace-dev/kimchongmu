@@ -1,0 +1,6 @@
+# 테스트에서만 쓰는 설정 (본 설정 application.yml 위에 덮어쓴다)
+app:
+  # 테스트는 한 사용자로 짧은 시간에 많이 부르므로 요청 횟수 제한을 사실상 끈다. 제한 자체는 RateLimitTest가 따로 확인한다
+  rate-limit:
+    reads-per-minute: 100000
+    writes-per-minute: 100000

@@ -54,6 +54,22 @@ app:
   # 로그인 없이 둘러보기(demo/Demo.kt). 하루에 만들 수 있는 데모 여행 수
   demo:
     daily-limit: ${DEMO_DAILY_LIMIT:200}
+  # 파일 올리기 상한 (attachment/UploadGuard). 여행 하나 / 서비스 전체(DB에 저장된 파일 합계)
+  upload:
+    trip-limit-mb: ${UPLOAD_TRIP_LIMIT_MB:50}
+    total-limit-mb: ${UPLOAD_TOTAL_LIMIT_MB:400}
+  # 파일 저장소. R2_ENDPOINT가 비어 있으면 DB에 저장한다 (attachment/R2FileStorage)
+  # 예) R2_ENDPOINT=https://<계정 ID>.r2.cloudflarestorage.com
+  storage:
+    r2:
+      endpoint: ${R2_ENDPOINT:}
+      bucket: ${R2_BUCKET:kimchongmu-files}
+      access-key: ${R2_ACCESS_KEY_ID:}
+      secret-key: ${R2_SECRET_ACCESS_KEY:}
+  # 요청 횟수 제한 (common/RateLimitFilter). 한 사람(로그인했으면 사용자, 아니면 IP)당 1분에
+  rate-limit:
+    reads-per-minute: ${RATE_LIMIT_READS:300}
+    writes-per-minute: ${RATE_LIMIT_WRITES:60}
   # 웹 푸시 알림. 키가 없으면 알림 기능이 꺼진다 (키 만들기: README "알림")
   push:
     vapid-public-key: ${VAPID_PUBLIC_KEY:}
@@ -67,6 +83,12 @@ app:
     heartbeat: 25s
     # 이 시간이 지나면 서버가 연결을 닫고, 브라우저가 알아서 다시 연결한다
     emitter-timeout: 30m
+
+# 오류 알림(Sentry). DSN이 비어 있으면 꺼진다. 개인정보(쿠키·IP)는 보내지 않는다
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:production}
+  send-default-pii: false
 
 management:
   endpoints:

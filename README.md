@@ -143,8 +143,13 @@ pnpm dev
 | api | `TEST_LOGIN` | `false` | 쓰지 않음. 로컬·자동 테스트에서만 `true` (카카오 없이 `/api/auth/test-login?name=이름`으로 로그인). 운영 설정과 함께 켜면 서버가 시작하지 않음 |
 | api | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `.env.local` (없으면 알림이 꺼짐) | `node scripts/vapid-keys.mjs`로 한 번 만들어 넣기 |
 | api | `CRON_TOKEN` | `.env.local` | 임의 문자열. GitHub 저장소 Secrets의 `CRON_TOKEN`과 같은 값 |
+| api | `R2_ENDPOINT` / `R2_BUCKET` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | 없음 (파일을 DB에 저장) | Cloudflare R2 버킷 정보. 넣으면 새 파일은 R2에, 예전 파일은 DB에서 그대로 읽음 |
+| api | `UPLOAD_TRIP_LIMIT_MB` / `UPLOAD_TOTAL_LIMIT_MB` | `50` / `400` | 여행 하나 / DB에 저장된 파일 합계 상한 |
+| api | `RATE_LIMIT_READS` / `RATE_LIMIT_WRITES` | `300` / `60` | 한 사람(사용자 또는 IP)이 1분에 부를 수 있는 읽기 / 쓰기 횟수. 넘으면 429 |
+| api | `SENTRY_DSN` | 없음 (오류 알림 꺼짐) | Sentry 프로젝트(Spring)의 DSN |
 | web | `API_ORIGIN` | `http://localhost:8080` | Render 주소 |
 | web | `NEXT_PUBLIC_CONTACT_EMAIL` | 없음 | 개인정보 처리방침(`/privacy`)에 보일 문의 이메일 |
+| web | `NEXT_PUBLIC_SENTRY_DSN` | 없음 (오류 알림 꺼짐) | Sentry 프로젝트(브라우저)의 DSN. 오류가 났을 때만 Sentry 코드를 불러옴 |
 | web | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Vercel 주소 (카톡 미리보기 이미지 주소에 쓰임) |
 
 운영에서 `SECURE_COOKIE=true`인데 `JWT_SECRET`이 로컬 기본값이면 API 서버가 켜지지 않는다(로그인 토큰 위조 방지).
