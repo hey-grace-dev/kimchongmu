@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -79,6 +80,34 @@ class ExpenseFlowTest(
         mockMvc.post("/api/trips/$tripId/expenses") {
             cookie(who.cookie); contentType = MediaType.APPLICATION_JSON; content = body
         }
+
+    @Test
+    fun `받는 사람이 등록한 송금 링크가 정산 송금 목록에 붙고, 허용하지 않는 주소는 거절한다`() {
+        val (tripId, people) = tripOfThree()
+        val (a, _, c) = people
+        val all = people.joinToString(",") { it.id.toString() }
+        addExpense(tripId, a, """{"title":"숙소","amount":90000,"currency":"KRW","rateToBase":1,"payerId":${a.id},"participantIds":[$all]}""")
+
+        val put = { who: Login, link: String? ->
+            mockMvc.put("/api/me/payment-link") {
+                cookie(who.cookie); contentType = MediaType.APPLICATION_JSON
+                content = json.writeValueAsString(mapOf("link" to link))
+            }
+        }
+        put(a, "https://evil.example/toss.me/minji").andExpect { status { isBadRequest() } }
+        put(a, " toss.me/minji ").andExpect { status { isOk() }; jsonPath("$.link") { value("https://toss.me/minji") } }
+        mockMvc.get("/api/me") { cookie(a.cookie) }.andExpect { jsonPath("$.paymentLink") { value("https://toss.me/minji") } }
+
+        mockMvc.get("/api/trips/$tripId/settlement") { cookie(c.cookie) }.andExpect {
+            jsonPath("$.transfers[0].to.id") { value(a.id) }
+            jsonPath("$.transfers[0].toPaymentLink") { value("https://toss.me/minji") }
+        }
+        // 지우면 목록에서도 사라진다
+        put(a, null).andExpect { status { isOk() } }
+        mockMvc.get("/api/trips/$tripId/settlement") { cookie(c.cookie) }.andExpect {
+            jsonPath("$.transfers[0].toPaymentLink") { doesNotExist() }
+        }
+    }
 
     @Test
     fun `여러 통화로 쓴 지출을 기준 통화로 바꿔 정산하고 송금 목록을 만든다`() {

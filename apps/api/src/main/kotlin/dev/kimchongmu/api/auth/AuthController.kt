@@ -19,7 +19,14 @@ import java.time.Duration
 import java.util.Base64
 
 /** demo: 로그인 없이 둘러보는 중 (화면이 "둘러보는 중" 안내를 띄운다) */
-data class MeResponse(val id: Long, val nickname: String, val avatarUrl: String?, val demo: Boolean = false)
+data class MeResponse(
+    val id: Long,
+    val nickname: String,
+    val avatarUrl: String?,
+    val demo: Boolean = false,
+    /** 내 송금 링크 (정산 화면에서 등록) */
+    val paymentLink: String? = null,
+)
 
 /** 로그인 여부 확인용. 로그인 안 했으면 user가 null (401이 아니라 200) */
 data class SessionResponse(val user: MeResponse?)
@@ -96,7 +103,7 @@ class AuthController(
     fun me(user: AuthUser): MeResponse {
         // 토큰은 유효하지만 사용자가 지워진 경우도 로그인 안 한 것으로 본다
         val found = users.findById(user.id) ?: throw UnauthorizedException()
-        return MeResponse(found.id, found.nickname, found.avatarUrl, found.demo)
+        return MeResponse(found.id, found.nickname, found.avatarUrl, found.demo, found.paymentLink)
     }
 
     /**
@@ -106,7 +113,7 @@ class AuthController(
     @GetMapping("/auth/session")
     fun session(@CookieValue(SESSION_COOKIE, required = false) token: String?): SessionResponse {
         val user = token?.let(tokens::verify)?.let(users::findById)
-        return SessionResponse(user?.let { MeResponse(it.id, it.nickname, it.avatarUrl, it.demo) })
+        return SessionResponse(user?.let { MeResponse(it.id, it.nickname, it.avatarUrl, it.demo, it.paymentLink) })
     }
 
     @PostMapping("/auth/logout")
