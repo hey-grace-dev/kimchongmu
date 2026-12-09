@@ -41,7 +41,7 @@ jobs:
           distribution: temurin
           java-version: 21
       # 버전은 gradle/wrapper/gradle-wrapper.properties가 정한다 (캐시 + wrapper jar 검증)
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       # Testcontainers가 러너의 Docker로 PostgreSQL을 띄워 마이그레이션을 검증한다
       - run: ./gradlew test --no-daemon
 
@@ -66,7 +66,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: API 빌드
         working-directory: apps/api
         run: ./gradlew bootJar --no-daemon
