@@ -25,6 +25,7 @@ import { ApiError, type Place } from "@/lib/api";
 import { useChangePlaceStatus, useDeletePlace, usePlaces, useVote } from "@/lib/placeQueries";
 import { categoryOf, sortCandidates } from "@/lib/places";
 import { cn } from "@/lib/utils";
+import { useOpenedOnce } from "@/lib/useOpenedOnce";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -43,12 +44,13 @@ import { PhotoViewer, type PhotoTarget } from "@/components/PhotoViewer";
 import { SwipeAction, SwipeRow } from "@/components/SwipeRow";
 import { CandidatePages } from "./CandidatePages";
 import { Recommendations } from "./Recommendations";
-import { PlaceEmojiDrawer } from "./PlaceEmojiDrawer";
 
 /** 지도는 무거워서(MapLibre) 펼칠 때만 불러온다. 서버에서는 그리지 않는다(브라우저 전용) */
 /** 후보 올리기 서랍은 처음 열 때 불러온다 (서랍·검색 코드가 커서 첫 화면을 늦추지 않게) */
 const loadAddPlaceDrawer = () => import("./AddPlaceDrawer").then((m) => m.AddPlaceDrawer);
 const AddPlaceDrawer = dynamic(loadAddPlaceDrawer, { ssr: false });
+/** 이모지 고르기 서랍도 처음 열 때 불러온다 (이모지 목록이 커서) */
+const PlaceEmojiDrawer = dynamic(() => import("./PlaceEmojiDrawer").then((m) => m.PlaceEmojiDrawer), { ssr: false });
 
 const TripMap = dynamic(() => import("@/components/TripMap").then((m) => m.TripMap), {
   ssr: false,
@@ -71,6 +73,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
   const [photo, setPhoto] = useState<PhotoTarget | null>(null);
   // 이모지 바꾸기 서랍을 연 후보
   const [emojiFor, setEmojiFor] = useState<Place | null>(null);
+  const emojiLoaded = useOpenedOnce(emojiFor !== null);
   const vote = useVote(tripId);
   const status = useChangePlaceStatus(tripId);
   const del = useDeletePlace(tripId);
@@ -277,7 +280,7 @@ export function PlacesSection({ tripId, isOrganizer, center }: Props) {
 
       {geoEnabled && places ? <Recommendations tripId={tripId} places={places} /> : null}
       <PhotoViewer target={photo} onClose={() => setPhoto(null)} />
-      <PlaceEmojiDrawer tripId={tripId} place={emojiFor} onClose={() => setEmojiFor(null)} />
+      {emojiLoaded ? <PlaceEmojiDrawer tripId={tripId} place={emojiFor} onClose={() => setEmojiFor(null)} /> : null}
       {drawerLoaded ? <AddPlaceDrawer tripId={tripId} bias={center} open={adding} onOpenChange={setAdding} /> : null}
     </section>
   );

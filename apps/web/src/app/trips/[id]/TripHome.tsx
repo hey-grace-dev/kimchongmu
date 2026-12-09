@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { InviteShare } from "./InviteShare";
 import { PlacesSection } from "./PlacesSection";
 import { NextTodo, TripHero } from "./TripDashboard";
-import { EditDatesDrawer, EditDestinationDrawer } from "./TripEditDrawers";
+import { LazyEditDatesDrawer, LazyEditDestinationDrawer } from "./LazyEditDrawers";
 import { useCurrentTrip } from "./TripContext";
 
 /**
@@ -50,8 +50,8 @@ export function TripHome() {
           </div>
         }
       />
-      <EditDestinationDrawer open={editing === "destination"} onOpenChange={(o) => setEditing(o ? "destination" : null)} />
-      <EditDatesDrawer open={editing === "dates"} onOpenChange={(o) => setEditing(o ? "dates" : null)} />
+      <LazyEditDestinationDrawer open={editing === "destination"} onOpenChange={(o) => setEditing(o ? "destination" : null)} />
+      <LazyEditDatesDrawer open={editing === "dates"} onOpenChange={(o) => setEditing(o ? "dates" : null)} />
 
       {/* 남색 머리 위로 둥글게 겹쳐 올라오는 흰 시트 */}
       <div className="relative -mx-5 -mt-8 flex flex-1 flex-col rounded-t-3xl bg-background px-5 pt-5">
