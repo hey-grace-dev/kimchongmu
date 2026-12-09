@@ -13,7 +13,7 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: apps/web/package.json
       - uses: actions/setup-node@v7
@@ -78,7 +78,7 @@ jobs:
           WEB_BASE_URL: http://localhost:3100
         run: nohup java -jar $(ls build/libs/*.jar | grep -v plain) > api.log 2>&1 &
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: apps/web/package.json
       - uses: actions/setup-node@v7
