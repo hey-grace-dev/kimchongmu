@@ -10,12 +10,14 @@ import { KakaoLoginButton } from "@/components/KakaoLoginButton";
 import { LandingIntro } from "@/components/LandingIntro";
 import { MyTrips } from "@/components/MyTrips";
 import { NotificationToggle } from "@/components/NotificationToggle";
+import { ServerWakingNotice } from "@/components/ServerWakingNotice";
 
 /**
  * 첫 화면 가운데.
  * - 로그인 전: 소개 페이지 (시작 버튼 → 이렇게 써요 → 화면 미리보기 → 총무 기능 → 질문 → 시작 버튼)
  * - 로그인 후: 가장 빠른 여행 D-day + 내 여행 목록 + 지난 여행 + 알림 받기 + 새 여행 만들기
  * 로그인 여부는 서버에 /api/me로 물어본 결과(useMe)를 쓴다. 위쪽 로그인 표시(UserBar)와 같은 값이다.
+ * 로그인 쿠키가 없으면(SessionHint) 묻지 않고 바로 소개 페이지를 그린다.
  */
 export function HomeMain() {
   const { data: me, isPending } = useMe();
@@ -24,6 +26,7 @@ export function HomeMain() {
     return (
       <div className="mt-auto pt-10" aria-busy="true" aria-label="불러오는 중">
         <Skeleton className="h-12 w-full rounded-md" />
+        <ServerWakingNotice />
       </div>
     );
   }
