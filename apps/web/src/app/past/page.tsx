@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PastTrips } from "./PastTrips";
 
-export const metadata: Metadata = { title: "지난 여행" };
+export const metadata: Metadata = { title: "지난 여행", robots: { index: false } };
 
 export default function PastPage() {
   return (

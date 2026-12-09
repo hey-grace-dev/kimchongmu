@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { KakaoLoginButton } from "@/components/KakaoLoginButton";
 import { Character, Wordmark } from "@/components/brand/Brand";
 
-export const metadata: Metadata = { title: "로그인" };
+export const metadata: Metadata = { title: "로그인", robots: { index: false } };
 
 // 서버가 로그인 실패 시 /login?error=... 로 돌려보낸다
 const errorMessages: Record<string, string> = {

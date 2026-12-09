@@ -1,5 +1,5 @@
 plugins {
-    id("org.springframework.boot") version "3.5.6"
+    id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
     kotlin("jvm") version "2.1.21"
     kotlin("plugin.spring") version "2.1.21"
@@ -40,7 +40,7 @@ dependencies {
 
     // 웹 푸시 알림: 브라우저가 요구하는 암호화(RFC 8291)와 서버 서명(VAPID)을 처리한다
     implementation("nl.martijndwars:web-push:5.1.2")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.83")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // web-push가 끌어오는 jose4j 0.7.9에는 알려진 취약점(CVE-2023-51775)이 있어 고친 버전으로 올린다
     implementation("org.bitbucket.b_c:jose4j:0.9.6")
     // 전송 결과(HTTP 상태 코드)를 읽으려고 web-push가 쓰는 HTTP 라이브러리를 코드에서도 쓴다
