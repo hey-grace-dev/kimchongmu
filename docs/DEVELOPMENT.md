@@ -57,7 +57,7 @@ pnpm dev
 | api | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `.env.local` (없으면 알림이 꺼짐) | `node scripts/vapid-keys.mjs`로 한 번 만들어 넣기 |
 | api | `CRON_TOKEN` | `.env.local` | 임의 문자열. GitHub 저장소 Secrets의 `CRON_TOKEN`과 같은 값 |
 | api | `R2_ENDPOINT` / `R2_BUCKET` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | 없음 (파일을 DB에 저장) | Cloudflare R2 버킷 정보. 넣으면 새 파일은 R2에, 예전 파일은 DB에서 그대로 읽음 |
-| api | `UPLOAD_TRIP_LIMIT_MB` / `UPLOAD_TOTAL_LIMIT_MB` | `50` / `400` | 여행 하나 / DB에 저장된 파일 합계 상한 |
+| api | `UPLOAD_TRIP_LIMIT_MB` / `UPLOAD_TOTAL_LIMIT_MB` / `UPLOAD_R2_TOTAL_LIMIT_MB` | `50` / `400` / `8192` | 여행 하나 / 전체 파일 합계(DB에 둘 때) / 전체 파일 합계(R2에 둘 때) 상한 |
 | api | `RATE_LIMIT_READS` / `RATE_LIMIT_WRITES` | `300` / `60` | 한 사람(사용자 또는 IP)이 1분에 부를 수 있는 읽기 / 쓰기 횟수. 넘으면 429 |
 | api | `SENTRY_DSN` | 없음 (오류 알림 꺼짐) | Sentry 프로젝트(Spring)의 DSN |
 | web | `API_ORIGIN` | `http://localhost:8080` | Render 주소 |
@@ -190,7 +190,7 @@ curl -N -H "Cookie: kc_session=<복사한 값>" http://localhost:8080/api/trips/
 
 - 파일 종류는 사용자가 보낸 Content-Type이 아니라 파일 앞부분(매직 넘버)으로 판단한다.
 - 파일 내용은 `FileStorage` 인터페이스 뒤에 둔다. 기본은 DB(`stored_files`, V4), `R2_ENDPOINT` 등을 넣으면 Cloudflare R2(`R2FileStorage`). R2로 바꿔도 예전 파일은 DB에서 그대로 읽어서 옮기는 작업이 없다.
-- 남용 막기(`UploadGuard`): 둘러보기 사용자는 올릴 수 없고, 여행당 50MB·DB 전체 400MB까지.
+- 남용 막기(`UploadGuard`): 둘러보기 사용자는 올릴 수 없고, 여행당 50MB, 전체는 DB 400MB·R2 8GB까지. 크기는 저장소가 아니라 `attachments.size_bytes`·`trips.cover_size_bytes`로 세서 DB·R2 어디에 두든 똑같이 센다.
 - 웹은 올리기 전에 사진을 줄인다(긴 쪽 1600px JPEG, 4MB 제한).
 
 ## 정산

@@ -14,6 +14,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 import org.testcontainers.containers.PostgreSQLContainer
@@ -64,6 +65,12 @@ class UploadGuardTest(
     private fun cover(tripId: Long, who: Cookie, bytes: ByteArray) =
         mockMvc.multipart("/api/trips/$tripId/cover") { file(MockMultipartFile("file", "c.png", "image/png", bytes)); cookie(who) }
 
+    /** 올린 파일 기록을 비운다 (상한은 attachments·trips의 크기로 센다) */
+    private fun clearFiles() {
+        jdbc.update("DELETE FROM attachments")
+        jdbc.update("UPDATE trips SET cover_key = NULL, cover_size_bytes = NULL")
+    }
+
     @Test
     fun `둘러보기 사용자는 바우처도 표지도 올릴 수 없다`() {
         val demo = login("demo:${UUID.randomUUID()}:me")
@@ -74,7 +81,7 @@ class UploadGuardTest(
 
     @Test
     fun `여행 합계와 서비스 전체 합계를 넘으면 507`() {
-        jdbc.update("DELETE FROM stored_files") // 다른 테스트가 올린 것과 섞이지 않게
+        clearFiles() // 다른 테스트가 올린 것과 섞이지 않게
         val me = login()
         val (trip, booking) = tripWithBooking(me)
         upload(booking, me, png(600)).andExpect { status { is2xxSuccessful() } }
@@ -91,5 +98,20 @@ class UploadGuardTest(
         upload(b3, me, png(900)).andExpect { status { is2xxSuccessful() } }
         val (_, b4) = tripWithBooking(me)
         upload(b4, me, png(900)).andExpect { status { isInsufficientStorage() } }
+    }
+
+    @Test
+    fun `파일이 DB에 없어도(R2에 둔 경우) 표지와 바우처 크기를 센다`() {
+        clearFiles()
+        val me = login()
+        val (trip, booking) = tripWithBooking(me)
+        cover(trip, me, png(600)).andExpect { status { isOk() } }
+        upload(booking, me, png(300)).andExpect { status { is2xxSuccessful() } }
+        // R2에 저장하면 stored_files에는 아무것도 남지 않는다. 그래도 여행 합계(1MB)는 600+300KB로 세야 한다
+        jdbc.update("DELETE FROM stored_files")
+        upload(booking, me, png(300)).andExpect { status { isInsufficientStorage() } }
+        // 표지를 지우면 그만큼 다시 올릴 수 있다
+        mockMvc.delete("/api/trips/$trip/cover") { cookie(me) }.andExpect { status { is2xxSuccessful() } }
+        upload(booking, me, png(300)).andExpect { status { is2xxSuccessful() } }
     }
 }

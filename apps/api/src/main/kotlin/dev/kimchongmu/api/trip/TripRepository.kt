@@ -103,8 +103,9 @@ class TripRepository(private val jdbc: JdbcTemplate) {
         jdbc.update("UPDATE trips SET city = ?, lat = ?, lng = ?, country_code = ? WHERE id = ?", city, lat, lng, countryCode, id)
     }
 
-    fun updateCover(id: Long, coverKey: String?) {
-        jdbc.update("UPDATE trips SET cover_key = ? WHERE id = ?", coverKey, id)
+    /** 표지 사진 바꾸기. 크기는 업로드 상한(UploadGuard)이 저장소(DB·R2)와 관계없이 세려고 같이 둔다 */
+    fun updateCover(id: Long, coverKey: String?, sizeBytes: Int?) {
+        jdbc.update("UPDATE trips SET cover_key = ?, cover_size_bytes = ? WHERE id = ?", coverKey, sizeBytes, id)
     }
 
     /** 내가 속한 여행 중 날짜가 있는 여행의 일정 (날짜·순서대로). 지난 여행 기록 화면에서 쓴다 */

@@ -43,7 +43,7 @@ class TripCoverService(
         val old = trips.findById(tripId)?.coverKey
         val key = UUID.randomUUID().toString()
         storage.put(key, content)
-        trips.updateCover(tripId, key)
+        trips.updateCover(tripId, key, content.size)
         old?.let(storage::delete)
         events.publishEvent(TripEvent.tripUpdated(tripId))
         return trips.findById(tripId)!!
@@ -53,7 +53,7 @@ class TripCoverService(
     fun remove(tripId: Long, userId: Long) {
         trips.requireOrganizer(tripId, userId, "총무만 표지 사진을 바꿀 수 있어요")
         val old = trips.findById(tripId)?.coverKey ?: return
-        trips.updateCover(tripId, null)
+        trips.updateCover(tripId, null, null)
         storage.delete(old)
         events.publishEvent(TripEvent.tripUpdated(tripId))
     }
