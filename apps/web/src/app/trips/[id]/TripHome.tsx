@@ -30,7 +30,8 @@ export function TripHome() {
       <TripHero
         title={trip.title}
         facts={
-          <div className="flex flex-wrap items-center gap-x-2">
+          // 목적지(장소) 줄 아래에 기간(일정) 줄. 화면이 넓어도 한 줄로 붙지 않게 늘 두 줄
+          <div className="flex flex-col items-start">
             <TripFact
               icon={MapPinIcon}
               value={trip.city}
