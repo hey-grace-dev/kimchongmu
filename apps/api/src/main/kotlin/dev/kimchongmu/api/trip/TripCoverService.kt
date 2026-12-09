@@ -3,6 +3,7 @@ package dev.kimchongmu.api.trip
 import dev.kimchongmu.api.attachment.AttachmentService
 import dev.kimchongmu.api.attachment.FileStorage
 import dev.kimchongmu.api.attachment.MAX_FILE_BYTES
+import dev.kimchongmu.api.attachment.UploadGuard
 import dev.kimchongmu.api.common.BadRequestException
 import dev.kimchongmu.api.common.NotFoundException
 import dev.kimchongmu.api.realtime.TripEvent
@@ -28,6 +29,7 @@ class TripCoverService(
     private val trips: TripRepository,
     private val storage: FileStorage,
     private val events: ApplicationEventPublisher,
+    private val guard: UploadGuard,
 ) {
     @Transactional
     fun set(tripId: Long, userId: Long, content: ByteArray): Trip {
@@ -36,6 +38,7 @@ class TripCoverService(
         if (content.size > MAX_FILE_BYTES) throw BadRequestException("사진은 5MB까지 올릴 수 있어요")
         val mime = AttachmentService.detectMime(content)
         if (mime !in COVER_MIMES) throw BadRequestException("사진(JPG·PNG·WEBP)만 올릴 수 있어요")
+        guard.check(tripId, userId, content.size, replacingCover = true)
 
         val old = trips.findById(tripId)?.coverKey
         val key = UUID.randomUUID().toString()

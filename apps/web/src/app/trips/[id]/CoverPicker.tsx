@@ -41,7 +41,11 @@ export function CoverPicker() {
           ? "사진이 너무 커요. 4MB보다 작은 사진을 골라 주세요"
           : err instanceof ApiError && err.status === 400
             ? "사진(JPG·PNG·WEBP)만 올릴 수 있어요"
-            : "사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요",
+            : err instanceof ApiError && err.status === 403
+              ? "둘러보기에서는 사진을 올릴 수 없어요"
+              : err instanceof ApiError && err.status === 507
+                ? "사진을 더 올릴 공간이 없어요. 안 쓰는 바우처를 지워 주세요"
+                : "사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요",
       ),
   });
   const remove = useMutation({

@@ -7,6 +7,7 @@ import dev.kimchongmu.api.booking.BOOKING_DONE
 import dev.kimchongmu.api.booking.BookingFields
 import dev.kimchongmu.api.booking.BookingService
 import dev.kimchongmu.api.checklist.ChecklistService
+import dev.kimchongmu.api.common.ForbiddenException
 import dev.kimchongmu.api.expense.CreateExpenseCommand
 import dev.kimchongmu.api.expense.ExpenseService
 import dev.kimchongmu.api.itinerary.AddItineraryCommand
@@ -30,6 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.math.BigDecimal
@@ -47,6 +49,9 @@ const val DEMO_PREFIX = "demo:"
 val DEMO_TTL: Duration = Duration.ofDays(1)
 
 data class DemoResponse(val tripId: Long)
+
+const val DEMO_HEADER = "X-Kimchongmu-Demo"
+const val DEMO_HEADER_VALUE = "1"
 
 @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
 class DemoLimitException : RuntimeException("오늘은 둘러보기를 많이 써서 쉬고 있어요. 내일 다시 와 주세요")
@@ -68,10 +73,16 @@ class DemoController(
     private val tokens: SessionTokens,
     private val authProps: AuthProperties,
 ) {
+    /**
+     * 다른 사이트가 방문자 몰래 이 주소로 폼을 보내, 방문자를 자기 계정에서 데모 계정으로 바꿔 버리는 일(로그인 위조)을 막으려고
+     * 우리 화면만 붙이는 헤더를 요구한다. 다른 사이트의 폼은 헤더를 못 붙이고, fetch로 붙이면 CORS 사전 확인에서 막힌다.
+     */
     @PostMapping("/api/auth/demo")
-    fun start(): ResponseEntity<DemoResponse> {
+    fun start(@RequestHeader(DEMO_HEADER, required = false) header: String?): ResponseEntity<DemoResponse> {
+        if (header != DEMO_HEADER_VALUE) throw ForbiddenException("우리 화면에서만 시작할 수 있어요")
         val (userId, tripId) = demo.start()
-        val cookie = ResponseCookie.from(SESSION_COOKIE, tokens.issue(userId))
+        // 쿠키와 토큰 모두 하루만 (데모 데이터가 지워지는 시간과 같게)
+        val cookie = ResponseCookie.from(SESSION_COOKIE, tokens.issue(userId, DEMO_TTL))
             .httpOnly(true).secure(authProps.secureCookie).sameSite("Lax").path("/").maxAge(DEMO_TTL).build()
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.toString()).body(DemoResponse(tripId))
     }

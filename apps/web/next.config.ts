@@ -22,6 +22,25 @@ const nextConfig: NextConfig = {
    */
   async headers() {
     return [
+      /**
+       * 모든 화면에 붙이는 보안 헤더
+       * - frame-ancestors 'none' / X-Frame-Options: 다른 사이트가 김총무를 투명한 틀(iframe)에 넣고
+       *   버튼을 몰래 누르게 하는 공격(클릭재킹)을 막는다. 김총무는 다른 곳에 끼워 쓰지 않는다
+       * - nosniff: 브라우저가 파일 종류를 멋대로 짐작해 스크립트로 실행하지 않게
+       * - Referrer-Policy: 다른 사이트로 나갈 때 주소 전체(여행 id 등) 대신 도메인만 알려 준다
+       * - Permissions-Policy: 쓰지 않는 카메라·마이크·결제는 끈다. 위치는 지도 "내 위치"에서 우리 사이트만 쓴다
+       * (스크립트 출처까지 제한하는 엄격한 CSP는 지도·카카오·구글 사진 출처를 정리한 뒤 따로 넣는다)
+       */
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), payment=(), geolocation=(self)" },
+        ],
+      },
       {
         source: "/sw.js",
         headers: [

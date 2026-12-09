@@ -40,7 +40,8 @@ export async function fetchMe(): Promise<Me | null> {
 
 /** 로그인 없이 둘러보기: 서버가 방문자 전용 데모 여행을 만들고 데모 사용자로 로그인시킨다 */
 export async function startDemo(): Promise<{ tripId: number }> {
-  return apiFetch<{ tripId: number }>("/api/auth/demo", { method: "POST" });
+  // 우리 화면에서 보낸 요청이라는 표시 (다른 사이트가 몰래 둘러보기로 로그인시키는 것을 서버가 막는다)
+  return apiFetch<{ tripId: number }>("/api/auth/demo", { method: "POST", headers: { "X-Kimchongmu-Demo": "1" } });
 }
 
 export async function logout(): Promise<void> {
