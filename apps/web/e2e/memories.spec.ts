@@ -17,8 +17,6 @@ test("홈 D-day와 지난 여행 기록", async ({ browser }) => {
   await me.page.request.post(`/api/places/${place.id}/confirm`);
   await me.page.request.post(`/api/trips/${past.id}/itinerary`, { data: { dayDate: "2025-07-02", placeId: place.id } });
   const { page } = me;
-  // 사용법 서랍은 미리 꺼 둔다
-  await page.addInitScript(() => localStorage.setItem("kimchongmu:guide-hidden", "1"));
 
   await page.goto("/");
   await expect(page.getByRole("link", { name: "가장 빠른 여행까지 D-5, 곧 여행" })).toBeVisible();
@@ -50,7 +48,6 @@ test("표지 사진 넣기·빼기", async ({ browser }) => {
   await expect(page.getByRole("button", { name: "표지 사진 바꾸기" })).toBeVisible();
   await expect(page.locator("#trip-title").locator("..").locator("img[src*='/cover']")).toHaveCount(1);
 
-  await page.addInitScript(() => localStorage.setItem("kimchongmu:guide-hidden", "1"));
   await page.goto("/");
   await expect(page.locator(`a[href="/trips/${trip.id}"] img[src*='/cover']`).first()).toBeVisible();
 

@@ -30,11 +30,17 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
 export type HealthResponse = { status: "ok"; version: string };
 
-export type Me = { id: number; nickname: string; avatarUrl: string | null };
+/** demo: "로그인 없이 둘러보기"로 들어온 사람 (하루 뒤 데이터가 지워진다) */
+export type Me = { id: number; nickname: string; avatarUrl: string | null; demo?: boolean };
 
 /** 지금 로그인한 사람. 로그인 안 했으면 null (401 오류 대신 200 + null로 받는다) */
 export async function fetchMe(): Promise<Me | null> {
   return (await apiFetch<{ user: Me | null }>("/api/auth/session")).user;
+}
+
+/** 로그인 없이 둘러보기: 서버가 방문자 전용 데모 여행을 만들고 데모 사용자로 로그인시킨다 */
+export async function startDemo(): Promise<{ tripId: number }> {
+  return apiFetch<{ tripId: number }>("/api/auth/demo", { method: "POST" });
 }
 
 export async function logout(): Promise<void> {

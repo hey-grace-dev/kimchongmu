@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { DemoBanner } from "@/components/DemoBanner";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { Providers } from "./providers";
 
@@ -36,7 +37,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
         <OfflineSupport />
-        <Providers>{children}</Providers>
+        <Providers>
+          {/* 로그인 없이 둘러보는 중이면 맨 위에 안내 띠 */}
+          <DemoBanner />
+          {children}
+        </Providers>
         {/* toast.success("...") 같은 알림이 뜨는 자리. 모바일에서 엄지가 닿는 아래쪽 가운데 */}
         <Toaster position="bottom-center" />
       </body>

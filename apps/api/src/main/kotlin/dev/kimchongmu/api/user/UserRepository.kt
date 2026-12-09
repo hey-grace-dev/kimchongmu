@@ -3,7 +3,8 @@ package dev.kimchongmu.api.user
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 
-data class User(val id: Long, val nickname: String, val avatarUrl: String?)
+/** demo: 로그인 없이 둘러보기로 만든 사용자 (하루 뒤 지워진다. demo/Demo.kt) */
+data class User(val id: Long, val nickname: String, val avatarUrl: String?, val demo: Boolean = false)
 
 @Repository
 class UserRepository(private val jdbc: JdbcTemplate) {
@@ -26,8 +27,8 @@ class UserRepository(private val jdbc: JdbcTemplate) {
 
     fun findById(id: Long): User? =
         jdbc.query(
-            "SELECT id, nickname, avatar_url FROM users WHERE id = ?",
-            { rs, _ -> User(rs.getLong("id"), rs.getString("nickname"), rs.getString("avatar_url")) },
+            "SELECT id, nickname, avatar_url, kakao_id LIKE 'demo:%' AS demo FROM users WHERE id = ?",
+            { rs, _ -> User(rs.getLong("id"), rs.getString("nickname"), rs.getString("avatar_url"), rs.getBoolean("demo")) },
             id,
         ).firstOrNull()
 }
