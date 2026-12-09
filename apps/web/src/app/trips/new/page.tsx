@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NewTripForm } from "./NewTripForm";
 
-export const metadata: Metadata = { title: "새 여행 만들기" };
+export const metadata: Metadata = { title: "새 여행 만들기", robots: { index: false } };
 
 export default function NewTripPage() {
   return (

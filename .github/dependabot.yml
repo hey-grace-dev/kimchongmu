@@ -1,0 +1,26 @@
+# 의존성 자동 업데이트: 매주 월요일 아침에 새 버전이 있으면 PR을 만든다.
+# 작은 업데이트(패치·마이너)는 한 PR로 묶어서 PR이 너무 많아지지 않게 한다. CI(테스트)가 통과하면 머지하면 된다.
+# 보안 취약점 업데이트는 이 일정과 상관없이 GitHub가 바로 PR을 만든다.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Seoul }
+    open-pull-requests-limit: 5
+    groups:
+      web-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Node 런타임 버전(22)에 맞춘 타입이라 메이저는 런타임을 올릴 때 같이 올린다
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+  - package-ecosystem: gradle
+    directory: /apps/api
+    schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Seoul }
+    open-pull-requests-limit: 5
+    groups:
+      api-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

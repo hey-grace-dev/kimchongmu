@@ -14,7 +14,7 @@ import { JoinButton } from "./JoinButton";
 export async function generateMetadata({ params }: PageProps<"/invite/[code]">): Promise<Metadata> {
   const { code } = await params;
   const invite = await getInvite(code);
-  if (!invite) return { title: "초대 링크를 찾을 수 없어요" };
+  if (!invite) return { title: "초대 링크를 찾을 수 없어요", robots: { index: false, follow: false } };
 
   const title = `${invite.title}에 초대받았어요`;
   const description = tripSubtitle(invite) || `${invite.organizerNickname}님이 여행에 초대했어요`;
@@ -22,6 +22,8 @@ export async function generateMetadata({ params }: PageProps<"/invite/[code]">):
     title,
     description,
     openGraph: { title, description, type: "website", locale: "ko_KR", siteName: "김총무" },
+    // 초대 코드가 검색 결과에 남지 않게. (robots.txt로 막으면 카톡 미리보기 봇까지 막혀서 이렇게 한다)
+    robots: { index: false, follow: false },
   };
 }
 
