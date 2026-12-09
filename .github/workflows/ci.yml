@@ -23,6 +23,9 @@ jobs:
           cache-dependency-path: apps/web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm exec tsc --noEmit
+      # 단위 테스트 (Vitest): 돈·날짜·정렬·동선·오프라인 지출 대기열
+      - run: pnpm test
       - run: pnpm build
 
   api:

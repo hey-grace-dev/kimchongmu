@@ -25,5 +25,5 @@
 
 - 다크 모드는 쓰지 않는다 (휴대폰이 어두운 모드여도 밝은 화면). `dark:` 스타일은 .dark 클래스에만 걸리게 막아 두었다.
 - 사용자에게 보이는 글, 코드 주석, 커밋 메시지는 한국어로 쓴다.
-- 테스트: API `./gradlew test`, 웹 `corepack pnpm lint`, `tsc --noEmit`, E2E는 배포 빌드(3100)로 `corepack pnpm e2e`.
+- 테스트: API `./gradlew test`, 웹 `corepack pnpm lint`, `tsc --noEmit`, 단위 `corepack pnpm test`(Vitest, `src/**/*.test.ts`), E2E는 배포 빌드(3100)로 `corepack pnpm e2e`.
 - Next.js 예약 파일 이름(`route.ts`, `page.tsx`, `layout.tsx` …)을 화면 폴더 안의 일반 파일 이름으로 쓰지 않는다.
