@@ -54,7 +54,7 @@ export function FullscreenMap({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Popup className="fixed inset-0 z-50 flex flex-col bg-background transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0">
+        <Dialog.Popup className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-background transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0">
           <div className="flex items-center justify-between gap-2 px-5 pt-[calc(0.75rem+env(safe-area-inset-top))]">
             <Dialog.Title className="text-lg font-bold">일정 지도 · {label}</Dialog.Title>
             <Dialog.Close aria-label="전체화면 닫기" className="flex size-10 items-center justify-center rounded-full hover:bg-muted">

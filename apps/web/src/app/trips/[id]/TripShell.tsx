@@ -116,7 +116,7 @@ function TripTabs({ tripId }: { tripId: number }) {
   return (
     <nav
       aria-label="여행 메뉴"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
     >
       {/* 켜진 탭만 남색 알약에 아이콘+이름, 나머지는 아이콘만 (이름은 화면 읽기용으로 남긴다) */}
       <ul className="mx-auto flex max-w-md items-center justify-between px-6 pt-2 pb-2.5">

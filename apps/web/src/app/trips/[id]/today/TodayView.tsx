@@ -208,7 +208,7 @@ export function TodayView() {
           role="dialog"
           aria-modal="true"
           aria-label={`${bigAddress.name} 주소`}
-          className="fixed inset-0 z-50 flex flex-col bg-background p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]"
+          className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col bg-background p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]"
         >
           <button
             type="button"
