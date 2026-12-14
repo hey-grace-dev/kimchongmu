@@ -48,7 +48,7 @@ dependencies {
 
     // 파일 저장소(Cloudflare R2, S3와 같은 방식). 설정이 없으면 쓰지 않고 DB에 저장한다 (attachment/R2FileStorage)
     // HTTP는 가벼운 JDK 내장 클라이언트(url-connection)만 쓴다: 무료 서버 메모리(512MB)를 아끼려고 netty·apache 구현은 뺀다
-    implementation(platform("software.amazon.awssdk:bom:2.60.2"))
+    implementation(platform("software.amazon.awssdk:bom:2.60.3"))
     implementation("software.amazon.awssdk:s3") {
         exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
         exclude(group = "software.amazon.awssdk", module = "apache-client")
@@ -56,7 +56,7 @@ dependencies {
     implementation("software.amazon.awssdk:url-connection-client")
 
     // 오류 알림(Sentry). SENTRY_DSN이 비어 있으면 아무것도 보내지 않는다
-    implementation("io.sentry:sentry-spring-boot-starter-jakarta:8.67.0")
+    implementation("io.sentry:sentry-spring-boot-starter-jakarta:8.68.0")
 
     // 알림 요청이 제대로 만들어지는지(헤더·암호화) 테스트에서 들여다볼 때
     testImplementation("org.apache.httpcomponents:httpclient:4.5.14")
