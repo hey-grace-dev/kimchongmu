@@ -44,7 +44,7 @@
     "happy-dom": "^21.0.4",
     "shadcn": "^4.24.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5",
+    "typescript": "^6",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.28.0"
